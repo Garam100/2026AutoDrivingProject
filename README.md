@@ -1,87 +1,89 @@
-# MAR-Misys-Autonomous-Racing-
-Soongsil University Misys intern racing stack(2025)
-----------------------------------------------------------------------
-time trial available(2025.08.26)
-----------------------------------------------------------------------
-# ROS 2 ForzaETH Race Stack at Center for Project Based Learning
+## Team Rules
 
-<a href="https://arxiv.org/abs/2403.11784">
-    <img src="https://img.shields.io/badge/arXiv.org-2403.11784-b31b1b" alt="arXiv e-print Badge">
-</a>
+### 1. 개발 환경
 
-ForzaETH Race Stack by the [D-ITET Center for Project Based Learning (PBL)](https://pbl.ee.ethz.ch/) at ETH Zurich. 
+- 각자 컨테이너 안에서 개발하고, `~/forza_ws/race_stack`을 이 저장소와 연결해서 사용한다.
+- 커밋은 본인 계정으로만 한다.
+- `build/`, `install/`, `log/`, `.netrc`, rosbag, 영상 파일은 커밋하지 않는다 (`.gitignore`).
 
-Accompanying this repository, a paper titled *ForzaETH Race Stack - Scaled Autonomous Head-to-Head Racing on Fully Commercial off-the-Shelf Hardware* is available on [Journal of Field Robotics](https://onlinelibrary.wiley.com/doi/pdf/10.1002/rob.22429), detailing the system's architecture, algorithms, and performance benchmarks.
+### 2. 브랜치
 
-**Note:** The results in the paper have been evaluated in the ROS1 version of the stack. As this is the ROS 2 version of the ForzaETH Race Stack, results may differ, as well as certain functionalities might be **missing** such as (might be added in the future):
-- Baysian Optimization
-- CPU Usage Measurements
-- Car2Car Syncing
-- SynPF integration
-- Scan Alignment
-- System Identification
+형식: `종류/이니셜-주제` (영문 소문자, 숫자, 하이픈만 사용)
 
-**Note:** In general the ROS 2 stack is significantly less tested and explored than the ROS 1 version!
+| 종류 | 용도 | 예시 | main 병합 |
+| --- | --- | --- | --- |
+| `main` | 항상 빌드되고 완주하는 버전. 데모 영상과 도커는 여기서만 만든다 | `main` | 직접 push 금지 |
+| `exp/` | 각자 일요일까지 실험한 알고리즘 | `exp/bgr-mpc` | 베이스로 선정된 1개만 P예정 |
+| `feat/` | 새 기능, 알고리즘 개선 | `feat/bgr-obstacle-cost` | PR |
+| `fix/` | 버그 수정 | `fix/bgr-steer-oscillation` | PR |
+| `tune/` | 파라미터만 변경 | `tune/bgr-speed-profile` | PR (변경 전후 기록 필수) |
+| `chore/` | 지도, 빌드 설정, .gitignore 등 부수 작업 | `chore/bgr-berlin-map` | PR |
+| `docs/` | README, 설치 스크립트, 도커 | `docs/bgr-install-script` | PR |
 
-## Installation
 
-We provide an installation guide [here](.docker_utils/README.md). 
+- 브랜치 하나에는 주제 하나만 담는다.
+- 새 브랜치는 항상 최신 main에서 만든다.
 
-Or check out our [video playlist on Youtube](https://www.youtube.com/playlist?list=PLMzSGo5LtaW9cgdwHB_FnX3qlAYx7P6JI):  
-<a href="https://www.youtube.com/watch?v=A9Clg1n6rII">
-  <img src="./base_system/misc/install_thumbnail.png" alt="Install" style="width: 33%;"/>
-</a>
-<a href="https://www.youtube.com/watch?v=6PtFzrRz1GU">
-  <img src="./base_system/misc/simulator_thumbnail.png" alt="Simulation" style="width: 33%;"/>
-</a>
-<a href="https://www.youtube.com/watch?v=ACQdLD27v-k">
-  <img src="./base_system/misc/hardware_thumbnail.png" alt="Car" style="width: 33%;"/>
-</a>
 
-**Note:** Click on the thumbnails to watch the videos.
+### 3. 커밋 메시지
 
-## Getting started
+형식: `타입: 무엇을 바꿨는지`
 
-After installation, the car (or the simulation environment) is ready to be tested. For examples on how to run the different modules on the car, refer to the [`stack_master` README](./stack_master/README.md).
+| 타입 | 언제 | 예시 |
+| --- | --- | --- |
+| `feat` | 새 기능, 알고리즘 | `feat(planner): MPC 비용함수에 장애물 거리 항 추가` |
+| `fix` | 버그 수정 | `fix(controller): 저속에서 조향각 진동 수정` |
+| `tune` | 파라미터 변경 | `tune(controller): 최대 속도 8.0→7.5` |
+| `refactor` | 동작은 같고 구조만 정리 | `refactor(planner): 상태머신과 로컬 플래너 통합` |
+| `chore` | 지도, 빌드, 설정, .gitignore | `chore(maps): berlin 평가 맵 추가` |
+| `docs` | README, 주석, 설치 스크립트 | `docs: README 레이스 스택 사용법 작성` |
 
-## Contributing
 
-In case you find our package helpful and want to contribute, please either raise an issue or directly make a pull request. To create pull request please follow the guidelines in [CONTRIBUTING](./CONTRIBUTING.md).
+- 커밋 하나에는 변경 하나만 담는다. 여러 날 작업을 한 번에 몰아서 커밋하지 않는다.
 
-## Acknowledgement
-This project would not be possible without the use of multiple great open-sourced code bases as listed below:
 
-- [f1tenth_system](https://github.com/f1tenth/f1tenth_system)
-- [F1TENTH Racecar Simulator](https://github.com/f1tenth/f1tenth_simulator)
-- [Veddar VESC Interface](https://github.com/f1tenth/vesc)
-- [Cartographer](https://github.com/cartographer-project/cartographer)
-- [Cartographer ROS Integration](https://github.com/cartographer-project/cartographer_ros)
-- [global_racetrajectory_optimization](https://github.com/TUMFTM/global_racetrajectory_optimization)
-- [RangeLibc](https://github.com/kctess5/range_libc)
-- [BayesOpt4ROS](https://github.com/IntelligentControlSystems/bayesopt4ros)
-- [cpu_monitor](https://github.com/alspitz/cpu_monitor)
+### 4. Pull Request
 
-### Problems
-If you are having problem with the SIM (no car/scans showing for example), try the setup once again:
-```bash
-source ~/ws/src/race_stack/.install_utils/f110_sim_setup.sh
+- PR 제목은 커밋 메시지와 같은 형식으로 쓴다.
+- PR 본문에는 다음을 적는다.
+  - 무엇을 왜 바꿨는지
+  - 공통 테스트 결과: 장애물 1, 3, 5개 각각의 best lap time과 lap count
+- 리뷰어 1명이 24시간 안에 자기 컨테이너에서 직접 실행해 보고 승인한다. 최소한 장애물 3개 조건으로 1회 실행한다.
+- 승인을 받으면 작성자가 직접 merge한다. merge 방식은 `Create a merge commit` 또는 `Rebase and merge`만 쓰고, squash merge는 쓰지 않는다(여러 커밋이 하나로 통합되는것 방지)
+- merge된 브랜치만 삭제한다.
+- pip나 apt 의존성이 늘었으면 설치 명령을 PR과 `install_final_demo.sh`에 함께 반영한다.
+
+### 5. 채택되지 않은 브랜치
+
+- 성능이 부족해 main에 들어가지 못한 `exp/`, `feat/` 브랜치도 삭제하지 않고 push해 둔다.
+- 모든 브랜치 기록을 바탕으로 시도한 방법을 PPT에 추가할 예정
+
+### 6. 코드 담당자 표기
+
+- 직접 만들거나 수정한 함수 바로 위에 함수 이름과 담당자 이름을 한 줄로 적는다.
+- 다른 사람이 만든 함수의 로직을 고쳤으면 `(수정: 이름)`을 덧붙인다. 주석만 고친 경우에는 덧붙이지 않는다.
+
+```python
+# compute_cost 함수 : 홍길동 담당
+def compute_cost(self, traj, obstacles):
+    ...
+
+# check_collision 함수는 홍길동 담당 (수정: 김철수)
+def check_collision(self, traj, obstacles):
+    ...
 ```
 
-If your joystick is not working, try the following while the controller is connected:
-```bash
-sudo chmod 666 /dev/input/js0
-sudo chmod 666 /dev/input/event*
-```
+### 7. 공통 테스트
 
-## Citing ForzaETH Race Stack
+- 맵: berlin
+- 장애물: 1개, 3개, 5개
+- run 길이: 최대 3분 또는 10바퀴
+- seed: 조건마다 3개 이상
+- 기록 항목: 날짜, 기록자, 브랜치, 커밋 해시, 장애물 수, seed, best lap time, lap count, 비고
 
-If you found our race stack helpful in your research, we would appreciate if you cite it as follows:
-```
-@article{baumann2024forzaeth,
-  title={ForzaETH Race Stack—Scaled Autonomous Head-to-Head Racing on Fully Commercial Off-the-Shelf Hardware},
-  author={Baumann, Nicolas and Ghignone, Edoardo and K{\"u}hne, Jonas and Bastuck, Niklas and Becker, Jonathan and Imholz, Nadine and Kr{\"a}nzlin, Tobias and Lim, Tian Yi and L{\"o}tscher, Michael and Schwarzenbach, Luca and others},
-  journal={Journal of Field Robotics},
-  year={2024},
-  publisher={Wiley Online Library}
-}
-```
+### 8. 금지 사항
+
+- 주행 중 Ground Truth 사용 (장애물 위치와 크기, 자차 포즈)
+- 구간별 하드코딩 (특정 좌표나 웨이포인트 인덱스마다 파라미터를 바꾸는 것)
+- 근거 없는 MUX 구조 (상황에 따라 여러 플래너나 제어기를 갈아 끼우는 것)
+- F1Tenth Gym 시뮬레이터와 race manager 코드 수정
