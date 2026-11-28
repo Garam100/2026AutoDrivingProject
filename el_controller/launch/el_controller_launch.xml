@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<launch>
+  <arg name="LU_table" default="SIM_linear"/>
+  <arg name="racecar_version" default="NUC2"/>
+  <arg name="mode" default="MAP" description="MAP / PP"/>
+  <!-- publish rate of /local_waypoints; sets the no-waypoint stop timeout (10 planner cycles) -->
+  <arg name="planner_rate_hz" default="20.0"/>
+
+  <node pkg="el_controller" exec="el_controller_manager" name="controller" output="screen">
+    <param name="mode" value="$(var mode)"/>
+    <param name="LU_table" value="$(var LU_table)"/>
+    <param name="mapping" value="false"/>
+    <param name="planner_rate_hz" value="$(var planner_rate_hz)"/>
+  </node>
+</launch>

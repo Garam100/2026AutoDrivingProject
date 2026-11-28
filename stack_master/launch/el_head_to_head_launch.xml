@@ -1,0 +1,30 @@
+<launch>
+    <!-- EL configuration: unified MPC planner + el_controller. No state_machine, no spline_planner.
+         The original head_to_head_launch.xml is unchanged and remains the baseline. -->
+    <arg name="racecar_version" default="NUC2" />
+    <arg name="LU_table" default="SIM_linear" />
+    <arg name="ctrl_algo" default="MAP"/> <!-- MAP / PP -->
+    <arg name="planner_rate_hz" default="20.0"/>
+
+    <!-- controller (copy of controller_cpp, follows /local_waypoints only) -->
+    <include file="$(find-pkg-share el_controller)/launch/el_controller_launch.xml">
+        <arg name="mode" value="$(var ctrl_algo)"/>
+        <arg name="racecar_version" value="$(var racecar_version)"/>
+        <arg name="LU_table" value="$(var LU_table)"/>
+        <arg name="planner_rate_hz" value="$(var planner_rate_hz)"/>
+    </include>
+
+    <!-- unified local planner -->
+    <node pkg="el_unified_planner" exec="el_unified_planner" name="el_unified_planner" output="screen">
+        <param from="$(find-pkg-share el_unified_planner)/config/el_planner_params.yaml" />
+        <param name="rate_hz" value="$(var planner_rate_hz)" />
+    </node>
+
+    <!-- PERCEPTION (same as head_to_head_launch.xml) -->
+    <include file="$(find-pkg-share perception)/launch/perception_launch.xml">
+        <arg name="param_file" value="$(find-pkg-share stack_master)/config/opponent_tracker_params.yaml" />
+    </include>
+    <include file="$(find-pkg-share perception_cpp)/launch/perception_launch.xml">
+        <arg name="param_file" value="$(find-pkg-share stack_master)/config/opponent_tracker_params_cpp.yaml" />
+    </include>
+</launch>
