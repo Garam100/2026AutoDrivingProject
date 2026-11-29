@@ -7,7 +7,7 @@ from numba import njit
 import numpy as np
 from rclpy.qos import qos_profile_sensor_data
 from scipy.interpolate import CubicSpline
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from scipy.ndimage import gaussian_filter1d
 from sensor_msgs.msg import LaserScan
 
 from .motion import MotionNode
@@ -37,8 +37,6 @@ def recovery_clearance(x, y, yaw, walls, occupied, origin, resolution, half_leng
             dx, dy = gx-j, gy-i
             gap = (1-dx)*((1-dy)*walls[i,j]+dy*walls[i+1,j])
             gap += dx*((1-dy)*walls[i,j+1]+dy*walls[i+1,j+1])
-            if gap < .030:
-                return -np.inf
             room = min(room, gap)
     for ox, oy, radius in occupied:
         dx, dy = ox-x, oy-y
@@ -68,7 +66,9 @@ def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resoluti
                                  half_length, half_width)
     if initial < .008:
         return np.empty((0,3))
-    minimum = min(initial, .018)
+    # When starting tight, only leave along a swept path that preserves
+    # the measured gap. With space available, keep a tracking reserve.
+    minimum = min(initial, .030)
     candidates = np.empty((width*len(bends), 3))
     scores = np.empty(len(candidates))
     slots = np.empty(len(candidates), dtype=np.int64)
@@ -93,12 +93,13 @@ def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resoluti
                 angle_error = abs((end-heading[station]+np.pi) % (2.*np.pi)-np.pi)
                 if angle_error > 1.25:
                     continue
-                costs[total] = penalty[parent] + .015*abs(curve)
+                costs[total] = (penalty[parent] + .015*abs(curve)
+                                + .4*max(.12-min(first,room), 0.))
                 lateral = math.hypot(nx-center[station,0], ny-center[station,1])
                 scores[total] = .10*station-.42*lateral-.25*angle_error+.72*min(room,.18)-costs[total]
                 candidates[total] = nx,ny,end
                 slots[total] = parent
-                exits[total] = station >= 8 and angle_error < .86 and room >= .028
+                exits[total] = station >= 8 and angle_error < .86 and room >= .060
                 total += 1
         count = 0
         for _ in range(total):
@@ -395,10 +396,14 @@ class LocalPlanner(MotionNode):
         lattice_x = points[:,:,0].copy()
         lattice_y = points[:,:,1].copy()
         selected = None
-        searches = ((d, yaw, True, .48),) if self.recovering else (
-            (anchor, anchor_yaw, False, .48), (d, yaw, True, .48),
-            (anchor, anchor_yaw, False, 1.65))
-        for start_d, start_yaw, from_pose, curve_weight in searches:
+        narrow_route = False
+        searches = [] if self.recovering else [(anchor, anchor_yaw, False, .48, planning_occupied)]
+        searches.append((d, yaw, True, .48, planning_occupied))
+        if obstacles.size:
+            searches.append((d, yaw, True, .48, occupied))
+        if not self.recovering:
+            searches.append((anchor, anchor_yaw, False, 1.65, planning_occupied))
+        for start_d, start_yaw, from_pose, curve_weight, geometry in searches:
             wider_turn = curve_weight > .48
             full_route = selected is not None and len(selected[0]) == HORIZON
             if from_pose and full_route:
@@ -416,7 +421,9 @@ class LocalPlanner(MotionNode):
             root = int(np.argmin(np.abs(OFFSETS-start_d)))
             start_xy = center[0] + normal[0]*start_d
             offsets = corridor(lattice_x, lattice_y, old, root, start_yaw, *start_xy,
-                               course.distance, planning_occupied, course.origin, course.resolution, curve_weight)
+                               course.distance, geometry, course.origin, course.resolution, curve_weight)
+            if geometry is occupied and len(offsets) < HORIZON:
+                continue
             # A short forward corridor is usable from rest if it has a
             # checked stop at its endpoint and starts at the actual heading.
             minimum_knots = 2 if from_pose and speed_now < .65 else 4
@@ -433,7 +440,7 @@ class LocalPlanner(MotionNode):
             vectors = np.gradient(rough_xy, axis=0)
             angles = np.arctan2(vectors[:,1], vectors[:,0])
             lower, upper = passband(lattice_x, lattice_y, offsets, angles, course.distance,
-                                    planning_occupied, course.origin, course.resolution)
+                                    geometry, course.origin, course.resolution)
             lower[0] = upper[0] = start_d
             entry = np.clip(smooth[1], lower[1], upper[1])
             lower[1] = max(lower[1], entry-.055)
@@ -461,16 +468,18 @@ class LocalPlanner(MotionNode):
                 tangent = np.gradient(path, axis=0)
                 heading = np.arctan2(tangent[:,1], tangent[:,0])
                 if plan_clear(path[:,0].copy(), path[:,1].copy(), heading, course.distance,
-                              planning_occupied, course.origin, course.resolution,
+                              geometry, course.origin, course.resolution,
                               wall_floor, obstacle_floor):
                     if wider_turn:
                         trial = self.profile(s+dense,path,heading,obstacles,HORIZON)
                         controlled = np.max(np.abs(trial[2][3:79])) < np.max(np.abs(current[2][3:79]))
                         if controlled and path_seconds(trial[0][:79],trial[3][:80],speed_now) < limit:
                             selected = filtered, dense, path, heading
+                            narrow_route = False
                             self.wider_turn_updates += 1
                         break
                     selected = filtered, dense, path, heading
+                    narrow_route = geometry is occupied
                     self.smooth_offset_paths += int(continuous)
                     if continuous and len(offsets) == HORIZON and speed_now > 2.:
                         baseline = self.profile(s+dense,path,heading,obstacles,len(offsets))
@@ -482,7 +491,7 @@ class LocalPlanner(MotionNode):
                             direction = np.gradient(option,axis=0)
                             angle = np.arctan2(direction[:,1],direction[:,0])
                             if not plan_clear(option[:,0].copy(),option[:,1].copy(),angle,
-                                              course.distance,planning_occupied,course.origin,course.resolution,
+                                              course.distance,geometry,course.origin,course.resolution,
                                               wall_floor,obstacle_floor):
                                 continue
                             profile = self.profile(s+dense,option,angle,obstacles,len(offsets))
@@ -526,6 +535,8 @@ class LocalPlanner(MotionNode):
             s+dense,path,heading,obstacles,len(offsets)
         )
         self.short_paths += len(offsets) < 4
+        if narrow_route:
+            speed = np.minimum(speed,1.35)
         self.route = progress, offsets, path, yaw_fit, curvature, speed
         self.recovering = False
         self.last_valid_plan = now
@@ -575,11 +586,7 @@ class LocalPlanner(MotionNode):
         open_space = np.clip((braking_distance-.52)/.85, 0., 1.)
         reference_speed = (1.+.235*open_space)*course.speed(progress % course.length)
         grip = course.vehicle[0]*9.81
-        grid = (path-course.origin)/course.resolution-.5
-        wall_room = map_coordinates(course.wall_field,grid[:,::-1].T,order=1,cval=0.)
-        wall_space = np.clip((wall_room-.22)/.36,0.,1.)
-        # Leave lateral grip in reserve where a tracking error has little room.
-        lateral_budget = grip*(.73+.20*np.minimum(open_space,wall_space))
+        lateral_budget = grip*(.967+.012*open_space)
         turn_speed = np.sqrt(lateral_budget/np.maximum(np.abs(curvature), .065))
         gentle_bend = 1./(1.+5.*np.abs(curvature))
         obstacle_speed = 3.82+.54*gentle_bend+5.*np.maximum(braking_distance-.45,0.)
@@ -589,9 +596,7 @@ class LocalPlanner(MotionNode):
         if knot_count < HORIZON:
             speed[-1] = 0.
         for i in range(len(speed)-2, -1, -1):
-            release = min(wall_space[i+1],open_space[i+1])
-            slowing = 3.4+2.4*release
-            speed[i] = min(speed[i], math.sqrt(speed[i+1]**2 + 2.*slowing*distances[i]))
+            speed[i] = min(speed[i], math.sqrt(speed[i+1]**2 + 2.*5.8*distances[i]))
         return distances,yaw_fit,curvature,speed
 
 # warmup 함수는 Kimwoo666 담당
