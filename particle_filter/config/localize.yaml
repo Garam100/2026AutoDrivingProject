@@ -4,8 +4,8 @@ particle_filter:
     scan_topic: '/scan'
     odometry_topic: '/early_fusion/odom'
     # range data downsampling
-    angle_step: 9
-    max_particles: 3000
+    angle_step: 18
+    max_particles: 600
     squash_factor: 2.2
     # visualization
     viz: 1
@@ -24,9 +24,9 @@ particle_filter:
     z_hit: 0.25 # 0.05
     sigma_hit: 2.0
     # motion model dispersion constants
-    motion_dispersion_x: 0.02
-    motion_dispersion_y: 0.01
-    motion_dispersion_theta: 0.10
+    motion_dispersion_x: 0.12
+    motion_dispersion_y: 0.08
+    motion_dispersion_theta: 0.05
     # sensor model variant, variant 2 good for rmgpu, 3 doesn't work for rmgpu
     rangelib_variant: 2
 
