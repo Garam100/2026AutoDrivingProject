@@ -1,0 +1,12 @@
+<!-- Driving node only (pose from the particle filter of base_system_launch.xml). -->
+<launch>
+  <arg name="map_name" default="berlin" description="Map folder in stack_master/maps" />
+  <arg name="trace_file" default="" description="optional per-tick CSV log; empty = off" />
+  <arg name="start_delay" default="10.0" description="seconds to wait after the race manager is up; negative = start at once" />
+  <let name="maps_root" value="$(find-pkg-prefix stack_master)/../../stack_master/maps" />
+  <node pkg="lattice_planner" exec="lattice_planner" name="lattice_pp" output="screen">
+    <param name="waypoints_file" value="$(var maps_root)/$(var map_name)/global_waypoints.json" />
+    <param name="trace_file" value="$(var trace_file)" />
+    <param name="start_delay" value="$(var start_delay)" />
+  </node>
+</launch>

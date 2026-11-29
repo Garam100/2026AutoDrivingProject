@@ -1,0 +1,17 @@
+<!-- Final demo (simulation): base system with particle-filter localisation + lattice planner.
+     Start the race manager separately, then place the car with /initialpose (operator step). -->
+<launch>
+  <arg name="map_name" default="berlin" description="Map folder in stack_master/maps" />
+  <arg name="trace_file" default="" description="optional per-tick CSV log of the planner; empty = off" />
+  <arg name="start_delay" default="10.0" description="seconds to wait after the race manager is up; negative = start at once" />
+  <include file="$(find-pkg-share stack_master)/launch/base_system_launch.xml">
+    <arg name="map_name" value="$(var map_name)" />
+    <arg name="sim" value="True" />
+    <arg name="pose_source" value="pf" />
+  </include>
+  <include file="$(find-pkg-share lattice_planner)/launch/lattice_planner_launch.xml">
+    <arg name="map_name" value="$(var map_name)" />
+    <arg name="trace_file" value="$(var trace_file)" />
+    <arg name="start_delay" value="$(var start_delay)" />
+  </include>
+</launch>
