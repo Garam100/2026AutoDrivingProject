@@ -1,0 +1,3 @@
+lp82_sync_s12_o3 12 3 pf 10 -p use_scan_match:=false
+lp82_sync_s1_o4 1 4 pf 10 -p use_scan_match:=false
+lp82_sync_s2_o3 2 3 pf 10 -p use_scan_match:=false

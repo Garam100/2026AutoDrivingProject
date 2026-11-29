@@ -1,0 +1,64 @@
+mmbr1_s2_o3 lattice_v102.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r1_s2_o3 lattice_v102.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r1_s2_o3 lattice_v102.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar1_s2_o3 lattice_v102.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr1_s12_o3 lattice_v102.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r1_s12_o3 lattice_v102.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r1_s12_o3 lattice_v102.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar1_s12_o3 lattice_v102.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr1_s1_o4 lattice_v102.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r1_s1_o4 lattice_v102.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r1_s1_o4 lattice_v102.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar1_s1_o4 lattice_v102.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr1_s13_o5 lattice_v102.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r1_s13_o5 lattice_v102.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r1_s13_o5 lattice_v102.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar1_s13_o5 lattice_v102.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr1_s208357_o5 lattice_v102.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r1_s208357_o5 lattice_v102.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r1_s208357_o5 lattice_v102.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar1_s208357_o5 lattice_v102.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr1_s14_o1 lattice_v102.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r1_s14_o1 lattice_v102.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r1_s14_o1 lattice_v102.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar1_s14_o1 lattice_v102.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr1_s15_o5 lattice_v102.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r1_s15_o5 lattice_v102.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r1_s15_o5 lattice_v102.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar1_s15_o5 lattice_v102.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr1_s11_o1 lattice_v102.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r1_s11_o1 lattice_v102.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r1_s11_o1 lattice_v102.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar1_s11_o1 lattice_v102.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr2_s2_o3 lattice_v102.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r2_s2_o3 lattice_v102.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r2_s2_o3 lattice_v102.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar2_s2_o3 lattice_v102.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr2_s12_o3 lattice_v102.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r2_s12_o3 lattice_v102.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r2_s12_o3 lattice_v102.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar2_s12_o3 lattice_v102.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr2_s1_o4 lattice_v102.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r2_s1_o4 lattice_v102.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r2_s1_o4 lattice_v102.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar2_s1_o4 lattice_v102.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr2_s13_o5 lattice_v102.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r2_s13_o5 lattice_v102.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r2_s13_o5 lattice_v102.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar2_s13_o5 lattice_v102.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr2_s208357_o5 lattice_v102.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r2_s208357_o5 lattice_v102.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r2_s208357_o5 lattice_v102.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar2_s208357_o5 lattice_v102.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr2_s14_o1 lattice_v102.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r2_s14_o1 lattice_v102.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r2_s14_o1 lattice_v102.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar2_s14_o1 lattice_v102.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr2_s15_o5 lattice_v102.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r2_s15_o5 lattice_v102.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r2_s15_o5 lattice_v102.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar2_s15_o5 lattice_v102.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+mmbr2_s11_o1 lattice_v102.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+mma10r2_s11_o1 lattice_v102.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+mms1r2_s11_o1 lattice_v102.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+mmhar2_s11_o1 lattice_v102.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6

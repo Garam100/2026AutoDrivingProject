@@ -1,0 +1,64 @@
+nnbr1_s2_o3 lattice_v99.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r1_s2_o3 lattice_v99.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r1_s2_o3 lattice_v99.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar1_s2_o3 lattice_v99.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr1_s12_o3 lattice_v99.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r1_s12_o3 lattice_v99.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r1_s12_o3 lattice_v99.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar1_s12_o3 lattice_v99.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr1_s1_o4 lattice_v99.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r1_s1_o4 lattice_v99.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r1_s1_o4 lattice_v99.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar1_s1_o4 lattice_v99.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr1_s13_o5 lattice_v99.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r1_s13_o5 lattice_v99.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r1_s13_o5 lattice_v99.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar1_s13_o5 lattice_v99.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr1_s208357_o5 lattice_v99.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r1_s208357_o5 lattice_v99.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r1_s208357_o5 lattice_v99.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar1_s208357_o5 lattice_v99.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr1_s14_o1 lattice_v99.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r1_s14_o1 lattice_v99.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r1_s14_o1 lattice_v99.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar1_s14_o1 lattice_v99.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr1_s15_o5 lattice_v99.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r1_s15_o5 lattice_v99.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r1_s15_o5 lattice_v99.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar1_s15_o5 lattice_v99.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr1_s11_o1 lattice_v99.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r1_s11_o1 lattice_v99.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r1_s11_o1 lattice_v99.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar1_s11_o1 lattice_v99.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr2_s2_o3 lattice_v99.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r2_s2_o3 lattice_v99.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r2_s2_o3 lattice_v99.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar2_s2_o3 lattice_v99.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr2_s12_o3 lattice_v99.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r2_s12_o3 lattice_v99.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r2_s12_o3 lattice_v99.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar2_s12_o3 lattice_v99.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr2_s1_o4 lattice_v99.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r2_s1_o4 lattice_v99.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r2_s1_o4 lattice_v99.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar2_s1_o4 lattice_v99.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr2_s13_o5 lattice_v99.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r2_s13_o5 lattice_v99.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r2_s13_o5 lattice_v99.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar2_s13_o5 lattice_v99.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr2_s208357_o5 lattice_v99.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r2_s208357_o5 lattice_v99.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r2_s208357_o5 lattice_v99.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar2_s208357_o5 lattice_v99.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr2_s14_o1 lattice_v99.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r2_s14_o1 lattice_v99.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r2_s14_o1 lattice_v99.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar2_s14_o1 lattice_v99.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr2_s15_o5 lattice_v99.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r2_s15_o5 lattice_v99.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r2_s15_o5 lattice_v99.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar2_s15_o5 lattice_v99.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6
+nnbr2_s11_o1 lattice_v99.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+nna10r2_s11_o1 lattice_v99.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p a_lat:=10.0
+nns1r2_s11_o1 lattice_v99.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=1.0
+nnhar2_s11_o1 lattice_v99.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95 -p ha_speed:=0.6

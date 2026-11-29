@@ -1,0 +1,1 @@
+lp71_scandiag_s2 2 3 pf 1 --timeout 40 --pfeval -p pose_source:=gt

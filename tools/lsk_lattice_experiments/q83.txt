@@ -1,0 +1,5 @@
+lp83_ha_s12_o3 12 3 pf 10 -p use_scan_match:=false
+lp83_ha_s1_o4 1 4 pf 10 -p use_scan_match:=false
+lp83_ha_s13_o5 13 5 pf 10 -p use_scan_match:=false
+lp83_ha_s208357_o5 208357 5 pf 10 -p use_scan_match:=false
+lp83_ha_s2_o3 2 3 pf 10 -p use_scan_match:=false

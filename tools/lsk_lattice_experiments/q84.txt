@@ -1,0 +1,5 @@
+lp84_ham_s2_o3 2 3 pf 10 -p use_scan_match:=false
+lp84_ham_s12_o3 12 3 pf 10 -p use_scan_match:=false
+lp84_ham_s1_o4 1 4 pf 10 -p use_scan_match:=false
+lp84_ham_s14_o1 14 1 pf 10 -p use_scan_match:=false
+lp84_ham_s15_o5 15 5 pf 10 -p use_scan_match:=false

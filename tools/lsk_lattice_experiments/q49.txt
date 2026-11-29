@@ -1,0 +1,2 @@
+lp49_pf_s2_o3 2 3 pf 10 -p obs_margin:=0.075 -p wall_margin:=0.09
+lp49_pf_s1_o4 1 4 pf 10 -p obs_margin:=0.075 -p wall_margin:=0.09

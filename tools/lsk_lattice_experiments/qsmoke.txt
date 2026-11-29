@@ -1,0 +1,5 @@
+smk104_s2_o3 lattice_v104.py 2 3 pf 2 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+smk105_s2_o3 lattice_v105.py 2 3 pf 2 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+smk106_s2_o3 lattice_v106.py 2 3 pf 2 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+smk107_s2_o3 lattice_v107.py 2 3 pf 2 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95
+smk108_s2_o3 lattice_v108.py 2 3 pf 2 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p speed_scale:=0.95

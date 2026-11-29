@@ -1,0 +1,2 @@
+lp63_pf_s1_prior20 1 4 pf 10 -p log_gt_for_eval:=true
+lp63_pf_s1_prior0 1 4 pf 10 -p log_gt_for_eval:=true -p match_prior:=0.001

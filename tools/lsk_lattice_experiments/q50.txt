@@ -1,0 +1,2 @@
+lp50_pf_s2_o3 2 3 pf 10 -p log_gt_for_eval:=true
+lp50_pf_s1_o4 1 4 pf 10 -p log_gt_for_eval:=true

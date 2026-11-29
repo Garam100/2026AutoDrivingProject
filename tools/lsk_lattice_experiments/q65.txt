@@ -1,0 +1,3 @@
+lp65_pf_s1_gtlog 1 4 pf 10 -p log_gt_for_eval:=true
+lp65_pf_s2_o3 2 3 pf 10
+lp65_pf_s208357_o4 208357 4 pf 10

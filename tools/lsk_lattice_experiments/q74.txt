@@ -1,0 +1,1 @@
+lp74_pfscale_s2 2 3 pf 2 --timeout 60 --pfeval -p pose_source:=gt

@@ -1,0 +1,8 @@
+lp85_wall_s_o   pf 10 -p use_scan_match:=false
+lp85_wall_s_o   pf 10 -p use_scan_match:=false
+lp85_wall_s_o   pf 10 -p use_scan_match:=false
+lp85_wall_s_o   pf 10 -p use_scan_match:=false
+lp85_wall_s_o   pf 10 -p use_scan_match:=false
+lp85_wall_s_o   pf 10 -p use_scan_match:=false
+lp85_wall_s_o   pf 10 -p use_scan_match:=false
+lp85_wall_s_o   pf 10 -p use_scan_match:=false

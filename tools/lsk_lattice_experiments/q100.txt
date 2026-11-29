@@ -1,0 +1,8 @@
+lp100_ss10_s2_o3 2 3 pf 10 -p use_scan_match:=false -p speed_scale:=1.0
+lp100_ss10_s12_o3 12 3 pf 10 -p use_scan_match:=false -p speed_scale:=1.0
+lp100_ss10_s1_o4 1 4 pf 10 -p use_scan_match:=false -p speed_scale:=1.0
+lp100_ss10_s13_o5 13 5 pf 10 -p use_scan_match:=false -p speed_scale:=1.0
+lp100_ss10_s208357_o5 208357 5 pf 10 -p use_scan_match:=false -p speed_scale:=1.0
+lp100_ss10_s14_o1 14 1 pf 10 -p use_scan_match:=false -p speed_scale:=1.0
+lp100_ss10_s15_o5 15 5 pf 10 -p use_scan_match:=false -p speed_scale:=1.0
+lp100_ss10_s11_o1 11 1 pf 10 -p use_scan_match:=false -p speed_scale:=1.0

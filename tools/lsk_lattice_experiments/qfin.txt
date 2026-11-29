@@ -1,0 +1,2 @@
+fin_s11_o1 lattice_final.py 11 1 pf 10 -p trace_file:=/tmp/lattice_trace.csv
+fin_s2_o3 lattice_final.py 2 3 pf 10 -p trace_file:=/tmp/lattice_trace.csv

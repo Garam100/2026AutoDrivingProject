@@ -1,0 +1,32 @@
+dd89r1_s2_o3 lattice_fin0.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r1_s2_o3 lattice_fin0.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r1_s12_o3 lattice_fin0.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r1_s12_o3 lattice_fin0.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r1_s1_o4 lattice_fin0.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r1_s1_o4 lattice_fin0.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r1_s13_o5 lattice_fin0.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r1_s13_o5 lattice_fin0.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r1_s208357_o5 lattice_fin0.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r1_s208357_o5 lattice_fin0.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r1_s14_o1 lattice_fin0.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r1_s14_o1 lattice_fin0.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r1_s15_o5 lattice_fin0.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r1_s15_o5 lattice_fin0.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r1_s11_o1 lattice_fin0.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r1_s11_o1 lattice_fin0.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r2_s2_o3 lattice_fin0.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r2_s2_o3 lattice_fin0.py 2 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r2_s12_o3 lattice_fin0.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r2_s12_o3 lattice_fin0.py 12 3 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r2_s1_o4 lattice_fin0.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r2_s1_o4 lattice_fin0.py 1 4 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r2_s13_o5 lattice_fin0.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r2_s13_o5 lattice_fin0.py 13 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r2_s208357_o5 lattice_fin0.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r2_s208357_o5 lattice_fin0.py 208357 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r2_s14_o1 lattice_fin0.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r2_s14_o1 lattice_fin0.py 14 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r2_s15_o5 lattice_fin0.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r2_s15_o5 lattice_fin0.py 15 5 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
+dd89r2_s11_o1 lattice_fin0.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv
+dd10r2_s11_o1 lattice_fin0.py 11 1 pf 10 -p start_delay:=-1 -p trace_file:=/tmp/lattice_trace.csv -p a_lat:=10.0
