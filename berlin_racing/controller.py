@@ -246,7 +246,7 @@ def tracking_steer(state, first, low, high, requested, path, headings, vehicle, 
 
 # footprint_margin 함수는 Kimwoo666 담당
 @njit(cache=True)
-def footprint_margin(state, wall_distance, origin, resolution, occupied):
+def footprint_margin(state, wall_distance, origin, resolution, occupied, interpolate=False):
     margin = np.inf
     x, y, yaw = state[0], state[1], state[4]
     c, s = math.cos(yaw), math.sin(yaw)
@@ -257,7 +257,18 @@ def footprint_margin(state, wall_distance, origin, resolution, occupied):
             i = int(math.floor((py-origin[1])/resolution))
             if i < 0 or j < 0 or i >= wall_distance.shape[0] or j >= wall_distance.shape[1]:
                 return np.nan
-            margin = min(margin, wall_distance[i,j])
+            if interpolate:
+                gx = (px-origin[0])/resolution-.5
+                gy = (py-origin[1])/resolution-.5
+                j, i = math.floor(gx), math.floor(gy)
+                if i < 0 or j < 0 or i+1 >= wall_distance.shape[0] or j+1 >= wall_distance.shape[1]:
+                    return np.nan
+                fx, fy = gx-j, gy-i
+                low = (1.-fx)*wall_distance[i,j]+fx*wall_distance[i,j+1]
+                high = (1.-fx)*wall_distance[i+1,j]+fx*wall_distance[i+1,j+1]
+                margin = min(margin, (1.-fy)*low+fy*high)
+            else:
+                margin = min(margin, wall_distance[i,j])
     for obstacle in occupied:
         dx, dy = obstacle[0]-x, obstacle[1]-y
         if dx*dx+dy*dy > 3.:
@@ -272,13 +283,14 @@ def footprint_margin(state, wall_distance, origin, resolution, occupied):
 # body_forecast 함수는 Kimwoo666 담당
 @njit(cache=True)
 def body_forecast(x, y, yaw, speed, rate, steering, next_steering, next_speed,
-                  wall_distance, origin, resolution, occupied, vehicle, actual_steer, slip=np.nan):
+                  wall_distance, origin, resolution, occupied, vehicle, actual_steer, slip=np.nan,
+                  interpolate=False):
     margin = np.inf
     state = vehicle_state(x, y, yaw, speed, rate, actual_steer, vehicle, slip)
     for step in range(27):
         state = forecast_step(state, steering, next_steering, next_speed, vehicle, step)
         if step % 3 == 2:
-            clearance = footprint_margin(state,wall_distance,origin,resolution,occupied)
+            clearance = footprint_margin(state,wall_distance,origin,resolution,occupied,interpolate)
             if math.isnan(clearance):
                 return 0.
             margin = min(margin,clearance)
@@ -393,6 +405,7 @@ class RaceController(MotionNode):
         self.slip = 0.
         self.slip_updates = 0
         self.last_steer = self.last_requested = 0.
+        self.last_tick = time.monotonic()
         self.last_scan = self.last_cloud = 0.
         self.last_clearance_brake = -math.inf
         self.scan_cloud = self.near_scan = None
@@ -492,6 +505,8 @@ class RaceController(MotionNode):
         now = time.monotonic()
         if self.pose is None or not self.last_scan:
             return
+        dt = max(0., min(now-self.last_tick, .06))
+        self.last_tick = now
         command_time = time.time() + .018
         xy, yaw, speed, yaw_rate, stamp, received = self.predict_pose(now, command_time)
         slip = self.slip if speed > 2.5 and 0. <= command_time-stamp < .095 else np.nan
@@ -723,7 +738,7 @@ class RaceController(MotionNode):
                     age = command_time-measured[0]
                     state = vehicle_state(*xy,yaw,speed,yaw_rate,actual_steer,course.vehicle)
                     geometry = course.distance,course.origin,course.resolution,occupied
-                    room = footprint_margin(state,*geometry)
+                    room = footprint_margin(state,*geometry,True)
                     required = max(.030,min(.057,room-.004))
                     directions = steering, .5*(steering+minimum_steer), .5*(steering+maximum_steer)
                     for candidate in (nominal_speed,min(nominal_speed,.90),min(nominal_speed,.52),
@@ -734,7 +749,7 @@ class RaceController(MotionNode):
                                 continue
                             clearance = body_forecast(*xy,yaw,speed,yaw_rate,previous_steer,
                                                       direction,candidate,*geometry,
-                                                      course.vehicle,actual_steer)
+                                                 course.vehicle,actual_steer,np.nan,True)
                             if clearance >= required:
                                 requested,steering = candidate,direction
                                 break
@@ -752,6 +767,16 @@ class RaceController(MotionNode):
                     self.clear_pullaways += 1
                 else:
                     requested = min(requested,max(speed-.65,.85))
+            # Constrain the final command, including speed increases from the
+            # predictive checks. Reserve tire grip and distance for a delayed brake.
+            grip = .58*self.course.vehicle[0]*9.81
+            road_curve = np.maximum(np.abs(curvature[closest:]), .06)
+            brake_distance = np.maximum(ahead-ahead[0]-.13*speed, 0.)
+            entry_limit = math.sqrt(float(np.min(grip/road_curve + 6.*brake_distance)))
+            steer_curve = abs(math.tan(steering))/WHEELBASE
+            turn_limit = math.sqrt(grip/max(steer_curve, .06))
+            requested = min(requested, entry_limit, turn_limit,
+                            max(1., self.last_requested)+3.*dt)
             self.last_steer = steering
             cmd.drive.steering_angle = steering
             cmd.drive.speed = requested
