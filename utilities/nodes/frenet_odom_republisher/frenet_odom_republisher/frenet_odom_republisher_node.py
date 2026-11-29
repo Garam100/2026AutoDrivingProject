@@ -19,6 +19,10 @@ class FrenetOdomRepublisher(Node):
         # ground truth to take localisation out of the loop when debugging control.
         self.declare_parameter('pose_topic', '/pf/viz/inferred_pose')
         pose_topic = self.get_parameter('pose_topic').value
+        # Continuous simulator state is a snapshot, not a sequence of
+        # commands. A busy GT gateway must resume from the newest sample.
+        # Preserve the original PF/default branch used on physical cars.
+        state_depth = 1 if pose_topic == '/car_state/pose_GT' else 10
 
         # ----------------- General parameters -----------------
         self.has_global_trajectory = False
@@ -47,12 +51,12 @@ class FrenetOdomRepublisher(Node):
         # Particle Filter/GT가 퍼블리시하는 Pose
         self.create_subscription(
             PoseStamped, pose_topic,
-            self.pose_callback, 10)
+            self.pose_callback, state_depth)
 
         # EKF Odometry (속도용)
         self.create_subscription(
             Odometry, '/early_fusion/odom',
-            self.odom_callback, 10)
+            self.odom_callback, state_depth)
 
     # ============ Callbacks ============
 

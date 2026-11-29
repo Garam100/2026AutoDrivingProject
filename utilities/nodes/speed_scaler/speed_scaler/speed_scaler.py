@@ -1,4 +1,5 @@
 import rclpy
+from copy import deepcopy
 from rcl_interfaces.msg import ParameterType, ParameterDescriptor, FloatingPointRange
 from rclpy.node import Node
 from f110_msgs.msg import WpntArray
@@ -44,9 +45,9 @@ class SpeedScaler(Node):
         self.glb_wpnts_sp_og = data
 
     def scale(self, wpnts: WpntArray, limit: float) -> WpntArray:
-        scaled = WpntArray()
-        scaled.header = wpnts.header
-        scaled.wpnts = list(wpnts.wpnts)
+        # ROS waypoint messages are mutable. A list copy still aliases each
+        # point and compounds the factor on every timer tick.
+        scaled = deepcopy(wpnts)
         for wpnt in scaled.wpnts:
             wpnt.vx_mps = wpnt.vx_mps * limit
         return scaled
