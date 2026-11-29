@@ -1,6 +1,7 @@
 from typing import Union
 import numpy as np
 from scipy.interpolate import CubicSpline
+from scipy.spatial import cKDTree
 
 class FrenetConverter:
     def __init__(self, waypoints_x: np.array, waypoints_y: np.array, waypoints_psi: np.array):
@@ -29,12 +30,13 @@ class FrenetConverter:
         self.spline_x = CubicSpline(self.waypoints_s, self.waypoints_x)
         self.spline_y = CubicSpline(self.waypoints_s, self.waypoints_y)
         self.raceline_length = self.waypoints_s[-1]
+        self._waypoint_tree=cKDTree(np.column_stack([self.waypoints_x,self.waypoints_y]))
 
     def get_frenet(self, x, y, s=None) -> np.array:
         # Compute Frenet coordinates for a given (x, y) point
         self.closest_index = self.get_closest_index(x, y) #update idx for other functionalities
         if s is None:
-            s = self.get_approx_s(x, y)
+            s = self.closest_index*self.waypoints_distance_m
             s, d = self.get_frenet_coord(x, y, s)
         else:
             s, d = self.get_frenet_coord(x, y, s)
@@ -45,11 +47,7 @@ class FrenetConverter:
         """
         Finds the s-coordinate of the given point by finding the nearest waypoint.
         """
-        # get distance with broadcasting multiple arrays
-        lenx = len(x)
-        dist_x = x - np.tile(self.waypoints_x, (lenx, 1)).T
-        dist_y = y - np.tile(self.waypoints_y, (lenx, 1)).T
-        return np.argmin(np.linalg.norm([dist_x.T, dist_y.T], axis=0), axis=1)*self.waypoints_distance_m
+        return self._nearest_indices(x,y)*self.waypoints_distance_m
     
     def get_frenet_velocities(self, vx, vy, theta) -> np.array:
         """
@@ -82,12 +80,36 @@ class FrenetConverter:
         Returns:
             int: index of the closest waypoint
         """
-        # get distance with broadcasting multiple arrays
-        lenx = len(x)
-        dist_x = x - np.tile(self.waypoints_x, (lenx, 1)).T
-        dist_y = y - np.tile(self.waypoints_y, (lenx, 1)).T
-        self.closest_index = np.argmin(np.linalg.norm([dist_x.T, dist_y.T], axis=0), axis=1)
+        self.closest_index = self._nearest_indices(x,y)
         return self.closest_index
+
+    def _nearest_indices(self,x,y):
+        """Exact nearest seed with legacy lowest-index ties and invalid rows."""
+        count=len(x)
+        # Tree distances are double precision. Keep legacy subtraction/norm
+        # rounding for float32, integer and other arithmetic combinations.
+        # These O(N) probes also preserve numpy's scalar-promotion rules.
+        dx_type=np.asarray(x-np.asarray(self.waypoints_x)[:1]).dtype
+        dy_type=np.asarray(y-np.asarray(self.waypoints_y)[:1]).dtype
+        if dx_type!=np.dtype('float64') or dy_type!=np.dtype('float64'):
+            dx=x-np.tile(self.waypoints_x,(count,1)).T
+            dy=y-np.tile(self.waypoints_y,(count,1)).T
+            return np.argmin(np.linalg.norm([dx.T,dy.T],axis=0),axis=1)
+        points=np.column_stack([np.broadcast_to(np.asarray(x,dtype=float),(count,)),
+                                np.broadcast_to(np.asarray(y,dtype=float),(count,))])
+        closest=np.zeros(count,dtype=int)
+        finite=np.flatnonzero(np.isfinite(points).all(axis=1))
+        if not len(finite):return closest
+        distances,indices=self._waypoint_tree.query(points[finite],k=2,eps=0.)
+        valid=np.isfinite(distances[:,0])&(indices[:,0]<self._waypoint_tree.n)
+        closest[finite[valid]]=indices[valid,0]
+        tolerance=1e-12*np.maximum(1.,distances[:,0])
+        for j in np.flatnonzero(valid & (distances[:,1]-distances[:,0]<=tolerance)):
+            row=finite[j]
+            ids=sorted(self._waypoint_tree.query_ball_point(points[row],distances[j,0]+tolerance[j]))
+            delta=self._waypoint_tree.data[ids]-points[row]
+            closest[row]=ids[int(np.argmin(np.linalg.norm([delta[:,0],delta[:,1]],axis=0)))]
+        return closest
 
 
     def get_frenet_coord(self, x, y, s, eps_m=0.01) -> float:

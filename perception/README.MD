@@ -1,61 +1,23 @@
-# Opponent Detection & Tracking
-![Perception Architecture](./misc/perception_arch.png)
 
-This directory contains the Opponent Detection & Tracking system of the ForzaETH F110 Team. The Opponent Detection system is divided into two main components, namely the Opponent Detection and the Opponent Trackeing subsystems.  
-The Opponent Detection system is only executed when the car is in headtohead mode. After a successful launch, you should see the following messages from the Perception system:
-- `[Opponent Detection]: Ready`
-- `[Opponent Tracking]: Ready`
+<!-- ADP_PP_MULTISEED_20261025 -->
 
-## Overview
-This section provides a short overview of the two subsystems.
-### Opponent Detection
-This system detects obstacles on the racetrack. For this, the laser scans are segmented into smaller objects, which are then filtered based on their size and position. A rectangle fitting method is applied for better feature extraction. The detected obstacles are then passed to the `Opponent Tracking` algorithm.
+ADP tracking correction: an unmatched static track remains in memory with unchanged TTL/FOV aging rules, but is_visible is false. update_tracked_obstacle and new matched tracks set it true. This separates sensor evidence from memory and prevents a forgotten prior encounter from seeding a new planner corridor. The current encounter continues to preserve temporarily occluded members in the planner. No threshold, object size, TTL, scorer or obstacle geometry is changed.
 
-### Opponent Tracking
-The tracking algorithm keeps track of the detected obstacles and associates them. Furthermore, it classifies the obstacles into the classes `static` and `dynamic` based on their standard deviation. In the last step, a prediction for the obstacles is made. For `static` obstacles, a simple averaging method is applied, while the prediction for `dynamic` obstacles is made with a Kalman Filter.
+<!-- ADP_PP_ADMISSION_20261025 -->
 
-## Dynamic Reconfigurable Parameters
-There are several parameters that can be dynamically reconfigured. Parameters can be changed using `ros2 param set [node] [parameter] [value]`.
-A short overview of the reconfigurable parameters:
-### Opponent Detection
-- `min_obs_size`: Minimum size of the point cloud in `#laser_points`. Is used to filter FP.
-- `max_obs_size`: Maximum size of an object in `meters`. Is used to filter FP.
-- `max_viewing_distance`:  The maximum range for which obstacles can be detected. Currently, the maximum range allowed at F1TENTH is 10m.
-- `boundaries_inflation`: This parameter artificially increases the thickness of the track boarders. Can help to filter FP along the boundaries.
+StaticDynamic.update consumes self.meas_obstacles once after copying it. New callbacks repopulate it; stale retained arrays cannot repeatedly update classifications, visibility or TTL. Obstacle track memory and existing unmatched TTL/FOV rules are preserved.
 
-### Opponent Tracking
-- `ttl_dynamic`: The time-to-live of the dynamic prediction for the opponent obstacle.
-- `ratio_to_glob_path`: The ratio between the target velocity of the opponent obstacle and the global velocity (i.e., the velocity of our car). Defines to which target speed the dynamic prediction will convert. If set to 1, the target velocity is equal to the race line speed.
-- `ttl_static`: The time-to-live for static and not-classified obstacles. Be aware that the TTL of static obstacles is only decreased if they are visible. This is not the case if `noMemoryMode` is set to `TRUE`
-- `min_nb_meas`: Minimum number of measurements of a given obstacle before it gets classified as either static or dynamic.
-- `dist_deletion`: Distance up to which obstacles can be deleted.
-- `dist_infromt`: Distance up to which obstacles in front of the car are published.
-- `min_std`: Standard deviation of the (s,d) position up to which obstacles are classified as static. Needs to be increased when using SynPF.
-- `max_std`: Standard deviation of the (s,d) position above which obstacles are immediately classified as dynamic. Needs to be increased when using SynPF.
-- `vs_reset`: Average velocity under which dynamic obstacles get reset to static.
-- `aggro_multi`: A multiplier for the association distance for dynamic obstacles. 
-- `debug_mode`: Will enable some outputs to the console for debugging.
-- `publish_static`: When set to `FALSE`, static obstacles will no longer be published. Can help in races with a lot of FP.
-- `noMemoryMode`: When set to `TRUE`, obstacles will not be stored, and only the currently visible obstacles are published. Can help in races. 
+<!-- ADP_PP_REPEATABILITY_SELECTED_20261025 -->
 
-## Other Parameters
-This is a brief explanation of parameters, which are not dynamically reconfigurable. They can be found in `stack_master/config/opponent_tracker_params.yaml`
-### Opponent Detection
-- `rate`: The rate at which the node is running.
-- `lambda`: The minimum reliable detection angle in `degrees`.
-- `sigma`: The standard deviation for the noise of the LiDAR ranges in `meters`.
-- `min_2_points_dist`: The minimum distance between two LiDAR points. 
+Continuous raw-detection, Frenet-state, Cartesian-state and scan subscriptions now use reliable/volatile KEEP_LAST1. The tracker consumes each newest measurement batch once; a missed callback cannot re-refresh visibility/TTL. Occluded static memory is retained under the original TTL/visibility logic. No blanket memory expiry or lap-reset exception was added. Simulation trials may set the existing integer dist_deletion from6 to7m to match the published7m front window; this remains a recorded tuning choice and does not establish full-disk ray-clear evidence. A real DDS burst reproduces the previousold20/new29 behavior.
+Static classification requires nb_meas>min_nb_meas, whose original default is10. Unclassified tracks go to raw_opponent rather than estimated /perception/obstacles, so planning cannot consume them from that main topic yet. The early_detection90_video trial tunes the existing min_nb_meas to its permitted minimum3 and verifies the service before control. This can trade earlier classification for sensitivity to noise/false static classification; finite SIM runs, not the parameter change alone, determine performance. Defaults and classifier logic are unchanged.
 
-### Opponent Tracking
-- `rate`: The rate at which the node is running.
-- `P_d`: Kalman Filter proportional gain for the distance in d direction
-- `P_vs`: Kalman Filter proportional gain for the velocity in s direction
-- `P_vd`: Kalman Filter proportional gain for the velocity in d direction
-- `measurment_var_s`: The variance of the measurement noise in the s direction.
-- `measurment_var_d`: The variance of the measurement noise in the d direction.
-- `measurment_var_vs`: The variance of the measurement noise for the velocity in s direction.
-- `measurment_var_vd`: The variance of the measurement noise for the velocity in d direction.
-- `process_var_vs`: The variance of the process velocity noise for the velocity in s direction.
-- `process_var_vd`: The variance of the process velocity noise for the velocity in d direction.
-- `max_dist`: The maximal distance for the association of obstacles.
-- `var_pub`: Obstacles that have a higher variance will not be published.
+
+## 2026-10-27 opt-in sensor-fitted static squares and passing patterns
+The optional perception executable known_square_fitter subscribes only to /scan, /perception/obstacles, /global_waypoints_scaled and own /tf,/tf_static. It fits the declared0.30m simulation square using TF at the exact fresh scan stamp, never obstacle truth. Multiple compatible independent scan/viewpoint observations, unique contiguous tracked ROIs and bounded fitting support are required. Nominal geometric fit alone does not establish association. The schema1 std_msgs/String topic /perception/fitted_static_shapes carries original measurement/support stamps, known side, nominal corners, empirical uncertainty envelope and explicit invalidations. Republishing does not renew source age; consumers expire a fit after2s and reject inconsistent IDs/geometry. Pose allowance0.005m is explicit for this GT simulation and not a physical localization guarantee.
+Planner/state startup readonly use_fitted_shapes defaultsFalse,known_square_side defaults0.30. Both use the same validated cache/snapshot algorithm and complete-envelope footprint checks. Complete fitted envelopes resolve hidden extent; unmatched raw boxes retain12cm extra depth.10cm obstacle clearance plus3cm geometry uncertainty and3cm wall clearance remain additive. Conflicting current detections cannot be re-enabled by old retained members; distinct IDs cannot be hidden by a fitted polygon merge.
+When uniform passing sides fail, at most16per-obstacle patterns for at most4fully fitted central boxes are considered. Candidates retain five-field unpacking plus explicit topology metadata. A supported connected S path can change current side after the first blocking object passes without a false reversal/hysteresis event; its whole pattern persists through revalidation. Exact current/future body checks and fitted_path_curvature_limit remain authoritative. The readonly default curvature limit1.3484367771rad/m matches originalSIM steering0.4189rad andlf+lr0.3302m; the experiment launcher must verify it against original physics before movement.
+Candidate203ROS/Python regressions and20native gate/topology regressions passed before installation. Saved lap8 sensor-derived envelope/S-path checks are offline software evidence; closed-loop ten-lap mean12s zero-hit/repeatability is still UNVERIFIED. This is simulation-only work; no physical outputs/limits changed. Explicit trial opt-in/startup/lifecycle provenance must precede fresh actual verification.
+
+
+2026-10-28 observation progress: exact indexed nearest-waypoint seeds preserve the original Frenet refinement and lowest-index ties. Full-plan failure may yield a bounded all-obstacle checked prefix with zero terminal speed, max0.8m/s, original body/clearance/steering curvature, and sufficient braking distance. ROI padding matches the declared0.30m known square so tiny raw boxes cannot clip the second L face. Unique ROI/contiguous beams/multiple moving scan gates remain unchanged. Shared Frenet nearest lookup uses an exact spatial index for float64 while retaining legacy arithmetic for other dtype combinations. The original spline iterations, index*0.1 seed, tie rule, rebuild and state API remain unchanged. Shape fitting rejects only yaw rows whose observed coordinate extent already exceeds the unchanged final square containment bound; all valid hypotheses and final tests remain unchanged. Short prefixes use target13samples with refined spatial step and original map indices, and minimum positive progress0.15m; final actual Cartesian braking and unchanged geometry/curvature checks remain authoritative. State dispatch preserves an explicit zero-speed avoidance endpoint instead of appending an unplanned global tail, only in opt-in OVERTAKE mode and still through the unchanged footprint admission. AABB distance lower bounds skip SAT/edge work only for provably distant poses; near and threshold poses retain the identical exact algorithm. Fresh track-list omission retains already accepted shape and support history only at the original measurement stamp and original2s expiry. Partial histories reset. Dynamic/ambiguous input and globally stale track input still revoke accepted geometry immediately, including accepted-only IDs. No timestamp renewal. Legacy moving-view v1 remains unchanged. Alternative stationary ray-confirmed v2 requires three fresh consistent L fits and every visible nominal-square ray (at least16) to match within16mm inside unique ROI and FOV; angular/range uncertainty is added to the envelope, and consumer validates proof/support stamps/padding. Observation stop is35cm earlier to leave maneuvering room. Counterfactual feasibility and full242 regressions passed; actual driving remains UNVERIFIED. No unresolved geometry is discarded.242 functional regressions passed; fresh closed-loop results remain UNVERIFIED.

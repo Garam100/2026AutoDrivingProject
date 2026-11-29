@@ -24,6 +24,7 @@ setup(
     entry_points={
         'console_scripts': [
             'tracking = perception.tracking:main',
+            'known_square_fitter = perception.known_square_fitter:main',
             'detect = perception.detect:main'
         ],
     },

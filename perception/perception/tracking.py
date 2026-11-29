@@ -476,16 +476,16 @@ class StaticDynamic(Node):
         self.timer = self.create_timer(1/self.update_rate, self.loop)
 
         # ------------ Subscribers ------------
-        self.obs_sub = self.create_subscription(
-            ObstacleArray, '/perception/detection/raw_obstacles', self.obstacleCallback, 10)
+        self.obs_sub = self._subscribe_state_snapshot(
+            ObstacleArray, '/perception/detection/raw_obstacles', self.obstacleCallback)
         self.glob_wpts_sub = self.create_subscription(
             WpntArray, '/global_waypoints', self.pathCallback, 10)
-        self.cs_frenet = self.create_subscription(
-            Odometry, '/car_state/frenet/odom', self.carStateCallback, 10)
-        self.cs_odom_sub = self.create_subscription(
-            Odometry, '/car_state/odom', self.carStateGlobCallback, 10)
-        self.scan_sub = self.create_subscription(
-            LaserScan, '/scan', self.scansCallback, 10)
+        self.cs_frenet = self._subscribe_state_snapshot(
+            Odometry, '/car_state/frenet/odom', self.carStateCallback)
+        self.cs_odom_sub = self._subscribe_state_snapshot(
+            Odometry, '/car_state/odom', self.carStateGlobCallback)
+        self.scan_sub = self._subscribe_state_snapshot(
+            LaserScan, '/scan', self.scansCallback)
 
         # ------------ Publishers ------------
         self.static_dynamic_marker_pub = self.create_publisher(
@@ -613,6 +613,9 @@ class StaticDynamic(Node):
         if self.last_car_s is None:
             self.last_car_s = data.pose.pose.position.x
 
+    def _subscribe_state_snapshot(self,message_type,topic,callback):
+        return self.create_subscription(message_type,topic,callback,1)
+
     def carStateGlobCallback(self, data: Odometry) -> None:
         """Update the car state in Cartesian coordinates."""
         self.car_position = np.array(
@@ -644,6 +647,9 @@ class StaticDynamic(Node):
             return
 
         meas_obstacles_copy = self.meas_obstacles.copy()
+        # Consume each callback generation once. Memory remains in tracks,
+        # but a stalled detector cannot repeatedly refresh visibility/TTL.
+        self.meas_obstacles = []
         car_s_copy = self.car_s
         car_position_copy = np.copy(self.car_position)  # type: ignore
         car_orientation_copy = np.copy(self.car_orientation)  # type: ignore
@@ -688,6 +694,9 @@ class StaticDynamic(Node):
 
             else:
                 # --- remove obstacle with dead ttl ---
+                # FOV is geometric visibility, not a matched sensor return.
+                # Retain the track/TTL, but mark this update as memory only.
+                tracked_obstacle.isVisible = False
                 if tracked_obstacle.ttl <= 0:
                     if (tracked_obstacle.staticFlag == False):
                         self.opponent_obstacle.useTargetVel = True
@@ -712,7 +721,7 @@ class StaticDynamic(Node):
                         vec_car_to_obs = resp - car_position_copy
                         if (self.check_in_field_of_view(vec_car_to_obs, car_orientation_copy)):
                             tracked_obstacle.ttl -= 1
-                            tracked_obstacle.isVisible = True
+                            tracked_obstacle.isVisible = False
                         else:
                             tracked_obstacle.isVisible = False
                     # update ttl of moving obstacles
