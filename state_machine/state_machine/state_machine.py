@@ -1,4 +1,5 @@
 import os
+import copy
 import rclpy
 import numpy as np
 from builtin_interfaces.msg import Time
@@ -18,6 +19,9 @@ from state_machine.transitions import dummy_transition, timetrials_transition, h
 from state_machine.state_types import StateType
 from state_machine.states import DefaultStateLogic
 from state_machine.state_machine_params import StateMachineParams
+from frenet_conversion.frenet_converter import FrenetConverter
+from frenet_conversion.vehicle_footprint import FootprintChecker,declare_vehicle_dimensions,declare_collision_extensions
+from frenet_conversion.fitted_shapes import declare_shape_usage
 
 
 def time_to_float(time_instant: Time):
@@ -32,6 +36,11 @@ class StateMachine(Node):
             allow_undeclared_parameters=True,
             automatically_declare_parameters_from_overrides=True
         )
+        self.vehicle_length,self.vehicle_width=declare_vehicle_dimensions(self)
+        self.collision_front_extension_m,self.collision_side_extension_m,self.collision_motion_extent_m=declare_collision_extensions(self)
+        self.use_fitted_shapes,self._shape_cache=declare_shape_usage(self)
+        if self.use_fitted_shapes:
+            self.create_subscription(String,'/perception/fitted_static_shapes',self._fitted_shapes_cb,1)
 
         # PARAMETER DECLARATION
         self.params = StateMachineParams(self)
@@ -64,14 +73,14 @@ class StateMachine(Node):
 
         self.cur_s = None
         self.cur_d = None
-        self.create_subscription(Odometry, '/car_state/frenet/odom', self.car_state_frenet_cb, 10)  # car frenet coordinates
+        self._subscribe_state_snapshot(Odometry, '/car_state/frenet/odom', self.car_state_frenet_cb)
         while self.cur_s is None:
             self.get_logger().info("Waiting for car state frenet message", throttle_duration_sec=0.5)
             rclpy.spin_once(self)
 
         if self.params.mode == 'head_to_head':
             self.current_position = None
-            self.create_subscription(PoseStamped, '/car_state/pose', self.car_state_cb, 10)
+            self._subscribe_state_snapshot(PoseStamped, '/car_state/pose', self.car_state_cb)
             while self.current_position is None:
                 self.get_logger().info("Waiting for car state pose message", throttle_duration_sec=0.5)
                 rclpy.spin_once(self)
@@ -79,15 +88,15 @@ class StateMachine(Node):
             self.last_valid_avoidance_wpnts = None
             self.splini_ttl_counter = 0
             self.avoidance_wpnts = None
-            self.create_subscription(OTWpntArray, '/planner/avoidance/otwpnts', self.avoidance_cb, 10)
+            self._subscribe_state_snapshot(OTWpntArray, '/planner/avoidance/otwpnts', self.avoidance_cb)
 
             self.obstacles = []
-            self.create_subscription(ObstacleArray, "/perception/obstacles", self.obstacles_cb, 10)
+            self._subscribe_state_snapshot(ObstacleArray, "/perception/obstacles", self.obstacles_cb)
 
             self.ftg_counter = 0
 
         # INITIALIZATIONS
-        self.waypoints_dist = 0.1
+        self.waypoints_dist = self.wpnt_dist
         self.state = StateType(self.params.initial_state)
         self.local_waypoints = WpntArray()
         self.first_visualization = True
@@ -135,16 +144,26 @@ class StateMachine(Node):
         self.track_length = data.wpnts[-1].s_m
         # Get spacing between wpnts for rough approximations
         self.wpnt_dist = data.wpnts[1].s_m - data.wpnts[0].s_m
+        self.waypoints_dist = self.wpnt_dist
         self.gb_max_idx = len(data.wpnts) - 1
+        if not hasattr(self,'_footprint_checker'):
+            converter=FrenetConverter(np.array([w.x_m for w in data.wpnts]),
+                np.array([w.y_m for w in data.wpnts]),np.array([w.psi_rad for w in data.wpnts]))
+            self._footprint_checker=FootprintChecker(converter,self.track_length,
+                vehicle_length=getattr(self,'vehicle_length',.58),vehicle_width=getattr(self,'vehicle_width',.31),
+                front_extension=getattr(self,'collision_front_extension_m',0.),side_extension=getattr(self,'collision_side_extension_m',0.),motion_extent=getattr(self,'collision_motion_extent_m',0.))
 
         # 로그: 스케일드 웨이포인트 상태
-        self.get_logger().info(f'[WAYPOINTS] track_length={self.track_length:.3f} '
+        self.get_logger().debug(f'[WAYPOINTS] track_length={self.track_length:.3f} '
                                f'wpnt_dist={self.wpnt_dist:.4f} gb_max_idx={self.gb_max_idx}')
 
     def glb_wpnts_cb(self, data: WpntArray):
         self.max_speed = max([wpnt.vx_mps for wpnt in data.wpnts])
         # 로그: 글로벌 웨이포인트 최고 속도
-        self.get_logger().info(f'[WAYPOINTS] max_speed (from global) = {self.max_speed:.3f} m/s')
+        self.get_logger().debug(f'[WAYPOINTS] max_speed (from global) = {self.max_speed:.3f} m/s')
+
+    def _subscribe_state_snapshot(self,message_type,topic,callback):
+        return self.create_subscription(message_type,topic,callback,1)
 
     def car_state_frenet_cb(self, msg: Odometry):
         self.cur_s = msg.pose.pose.position.x
@@ -153,16 +172,37 @@ class StateMachine(Node):
     def avoidance_cb(self, data: OTWpntArray):
         """Subscribes to spliner waypoints"""
         if len(data.wpnts) > 0:
+            # A new snapshot supersedes the old plan even if an intervening
+            # empty was dropped, or the new side is still in hysteresis.
+            self.last_valid_avoidance_wpnts = None
             self.splini_ttl_counter = int(self.params.splini_ttl * self.params.rate_hz)
             self.avoidance_wpnts = data
         else:
-            pass
+            # An explicit empty plan revokes the previous geometry; silence
+            # still uses the existing TTL, but rejection does not.
+            self.avoidance_wpnts = data
+            self.last_valid_avoidance_wpnts = None
+            self.splini_ttl_counter = -1
 
     def obstacles_cb(self, data):
+        self._raw_obstacles=list(data.obstacles)
         if len(data.obstacles) != 0:
             self.obstacles = data.obstacles
         else:
             self.obstacles = []
+
+    def _fitted_shapes_cb(self,message):
+        self._shape_cache.update(message.data,self.get_clock().now().nanoseconds)
+
+    def _refresh_shape_geometry(self):
+        checker=getattr(self,'_footprint_checker',None);cache=getattr(self,'_shape_cache',None)
+        if not getattr(self,'use_fitted_shapes',False) or cache is None or checker is None:return
+        raw=getattr(self,'_raw_obstacles',self.obstacles)
+        self.obstacles,polygons=cache.geometry(raw,checker.converter,self.track_length,self.get_clock().now().nanoseconds)
+        self._footprint_checker=FootprintChecker(checker.converter,self.track_length,
+            vehicle_length=getattr(self,'vehicle_length',.58),vehicle_width=getattr(self,'vehicle_width',.31),
+            front_extension=getattr(self,'collision_front_extension_m',0.),side_extension=getattr(self,'collision_side_extension_m',0.),motion_extent=getattr(self,'collision_motion_extent_m',0.),
+            obstacle_polygons=polygons)
 
     def car_state_cb(self, data: PoseStamped):
         x = data.pose.position.x
@@ -184,23 +224,62 @@ class StateMachine(Node):
 
     @property
     def _check_ofree(self) -> bool:
+        if (getattr(self,'_footprint_checker',None) is not None
+                and self.last_valid_avoidance_wpnts is not None):
+            return self._waypoints_are_clear(self.last_valid_avoidance_wpnts)
         o_free = True
         if self.params.overtake_mode == "spliner":
             if self.last_valid_avoidance_wpnts is not None:
                 horizon = self.params.overtaking_horizon_m  # Horizon in front of cur_s [m]
+                # A circumscribed circle covers the car's corners at any yaw.
+                # lateral_width_ot_m is additional clearance, not car width.
+                radius = float(np.hypot(getattr(self,'vehicle_length',.58)/2+getattr(self,'collision_front_extension_m',0.),getattr(self,'vehicle_width',.31)/2+getattr(self,'collision_side_extension_m',0.)))
+                clearance = radius + self.params.lateral_width_ot_m
+                length = self.track_length
+                wrap = lambda s: (s + length / 2) % length - length / 2
                 for obs in self.obstacles:
-                    obs_s = obs.s_center
-                    dist_to_obj = (obs_s - self.cur_s) % self.track_length
-                    if dist_to_obj < horizon and len(self.last_valid_avoidance_wpnts):
-                        obs_d = obs.d_center
-                        avoid_wpnt_idx = np.argmin(
-                            np.array([abs(avoid_s.s_m - obs_s) for avoid_s in self.last_valid_avoidance_wpnts])
-                        )
-                        ot_d = self.last_valid_avoidance_wpnts[avoid_wpnt_idx].d_m
-                        ot_obs_dist = ot_d - obs_d
-                        if abs(ot_obs_dist) < self.params.lateral_width_ot_m:
-                            o_free = False
-                            self.get_logger().info(f"O_FREE False, obs dist to ot lane: {ot_obs_dist} m")
+                    dist_to_obj = wrap(obs.s_center - self.cur_s)
+                    half_extent = (obs.s_end - obs.s_start) % length / 2
+                    if -max(clearance,.65) - half_extent < dist_to_obj < horizon:
+                        path = self.last_valid_avoidance_wpnts
+                        checker = getattr(self,'_footprint_checker',None)
+                        if checker is not None:
+                            ahead=[w for w in path if wrap(w.s_m-self.cur_s)>=-.02]
+                            if not ahead:
+                                return False
+                            xy=np.array([[w.x_m for w in ahead],[w.y_m for w in ahead]])
+                            psi=np.array([w.psi_rad for w in ahead])
+                            actual=getattr(self,'current_position',None)
+                            if actual is not None:
+                                actual=np.asarray(actual).reshape(-1)
+                                if actual.size!=3 or not np.isfinite(actual).all():
+                                    return False
+                                xy=np.column_stack([actual[:2],xy])
+                                psi=np.r_[actual[2],psi]
+                            if not checker.clear(xy,psi,[obs],self.params.lateral_width_ot_m):
+                                return False
+                            continue
+                        gaps = np.array([wrap(w.s_m - obs.s_center) for w in path])
+                        # Exact round inflation of the retained Frenet box,
+                        # rather than its enclosing square. Keep the entire
+                        # enclosing vehicle circle and the same .10m margin.
+                        # Pad unobserved box depth before inflating by circle.
+                        padding = max(.55-clearance,0.)
+                        gap_to_box = np.maximum(np.abs(gaps)-half_extent-padding,0.)
+                        indices = np.flatnonzero(gap_to_box < clearance)
+                        if not len(indices) and path:
+                            indices = [int(np.argmin(np.abs(gaps)))]
+                        for index in indices:
+                            d = path[index].d_m
+                            lateral = float(np.sqrt(max(clearance**2-gap_to_box[index]**2,0.)))
+                            if (gap_to_box[index] < clearance and d + lateral > obs.d_right
+                                    and d - lateral < obs.d_left):
+                                o_free = False
+                                self.get_logger().info(
+                                    "O_FREE False: vehicle footprint intersects obstacle",
+                                    throttle_duration_sec=1.0)
+                                break
+                        if not o_free:
                             break
             else:
                 o_free = True
@@ -208,6 +287,57 @@ class StateMachine(Node):
         else:
             self.get_logger().error(f"Unknown overtake planner")
             raise NotImplementedError
+
+    def _waypoints_are_clear(self, path) -> bool:
+        """Gate the path actually dispatched, including the current body.
+
+        Check current body against all retained obstacles. Future checks
+        retain the original configured overtaking horizon, rather than
+        turning every distant history point into an immediate stop.
+        """
+        if not getattr(self,'_shape_geometry_fresh',False):
+            self._refresh_shape_geometry()
+        if not self.obstacles:
+            return True
+        checker=getattr(self,'_footprint_checker',None)
+        if checker is None:
+            return False
+        length=self.track_length
+        ahead=[w for w in path if (w.s_m-self.cur_s+length/2)%length-length/2>=-.02]
+        if not ahead:
+            return False
+        xy=np.array([[w.x_m for w in ahead],[w.y_m for w in ahead]])
+        psi=np.array([w.psi_rad for w in ahead])
+        actual=getattr(self,'current_position',None)
+        horizon=self.params.overtaking_horizon_m
+        future_obstacles=[o for o in self.obstacles
+            if -.65-(o.s_end-o.s_start)%length/2
+            < (o.s_center-self.cur_s+length/2)%length-length/2 < horizon]
+        if actual is None:
+            # Test/replay callers may have path poses only; production has
+            # current_position before driving starts.
+            return checker.clear(xy,psi,future_obstacles,self.params.lateral_width_ot_m)
+        actual=np.asarray(actual).reshape(-1)
+        if actual.size!=3 or not np.isfinite(actual).all():
+            return False
+        if not checker.clear(actual[:2,None],np.array([actual[2]]),self.obstacles,self.params.lateral_width_ot_m):
+            return False
+        return checker.clear(xy,psi,future_obstacles,self.params.lateral_width_ot_m)
+
+    def _safe_dispatch(self, path):
+        """Brake along the last verified direction, without steering inward.
+
+        A zero-speed centerline fallback can still collide during physical
+        deceleration. Preserve only its previous steering coordinates and
+        set every reference speed to zero until a new path passes the gate.
+        """
+        if self._waypoints_are_clear(path):
+            self._last_safe_dispatch=list(path)
+            return path
+        braking=copy.deepcopy(getattr(self,'_last_safe_dispatch',path))
+        for waypoint in braking:
+            waypoint.vx_mps=0.
+        return braking
 
     @property
     def _check_gbfree(self) -> bool:
@@ -289,36 +419,51 @@ class StateMachine(Node):
         """Obtain the waypoints by fusing those obtained by spliner with the global ones."""
         splini_glob = self.glb_wpnts.copy()
         if self.last_valid_avoidance_wpnts is not None:
-            if self.last_valid_avoidance_wpnts[-1].s_m > self.last_valid_avoidance_wpnts[0].s_m:
-                splini_idxs = [
-                    s
-                    for s in range(
-                        int(self.last_valid_avoidance_wpnts[0].s_m / self.waypoints_dist + 0.5),
-                        int(self.last_valid_avoidance_wpnts[-1].s_m / self.waypoints_dist + 0.5),
-                    )
-                ]
-            else:
-                splini_idxs = [
-                    int(s % (self.track_length / self.waypoints_dist) + 0.5)
-                    for s in range(
-                        int(self.last_valid_avoidance_wpnts[0].s_m / self.waypoints_dist + 0.5),
-                        int((self.track_length + self.last_valid_avoidance_wpnts[-1].s_m) / self.waypoints_dist + 0.5),
-                    )
-                ]
-            for i, s in enumerate(splini_idxs):
-                splini_glob[s] = self.last_valid_avoidance_wpnts[min(i, len(self.last_valid_avoidance_wpnts) - 1)]
+            # Use the real map lattice and its integer point count. A
+            # modulo(length/.1) skips slot0 on a41.9046m/420-point map,
+            # inserting a centerline kink into an otherwise clear evasion.
+            for waypoint in self.last_valid_avoidance_wpnts:
+                index=int(np.floor(waypoint.s_m/self.wpnt_dist+.5))%self.num_glb_wpnts
+                splini_glob[index]=waypoint
         else:
             self.get_logger().warn(f"No valid avoidance waypoints, passing global waypoints")
         return splini_glob
+
+    def _preserve_avoidance_stop_boundary(self, proposed):
+        """Dispatch a verified stopping prefix without an unplanned global tail.
+
+        The normal fused path remains available in other states/modes.
+        Admission still checks the current body and every future pose below.
+        """
+        if not getattr(self,'use_fitted_shapes',False) or self.state!=StateType.OVERTAKE:
+            return proposed
+        path=getattr(self,'last_valid_avoidance_wpnts',None)
+        if not path:return proposed
+        terminal=float(path[-1].vx_mps)
+        if not np.isfinite(terminal) or not 0.<=terminal<=1e-8:return proposed
+        return copy.deepcopy(path)
 
     ###############
     # PUB HELPERS #
     ###############
     def _pub_local_waypoints(self, wpts: WpntArray):
-        loc_markers = MarkerArray()
         loc_wpnts = wpts
-        loc_wpnts.header.stamp = self.get_clock().now().to_msg()
+        now=self.get_clock().now()
+        loc_wpnts.header.stamp = now.to_msg()
         loc_wpnts.header.frame_id = "map"
+
+        # The control path must not wait for optional visualization work.
+        if len(loc_wpnts.wpnts) == 0:
+            self.get_logger().warn("No local waypoints published...")
+        else:
+            self.loc_wpnt_pub.publish(loc_wpnts)
+        if self.vis_loc_wpnt_pub.get_subscription_count()==0:
+            return
+        previous=getattr(self,'_last_waypoint_visual_ns',None)
+        if previous is not None and 0<=now.nanoseconds-previous<200_000_000:
+            return
+        self._last_waypoint_visual_ns=now.nanoseconds
+        loc_markers = MarkerArray()
 
         for i, wpnt in enumerate(loc_wpnts.wpnts):
             mrk = Marker()
@@ -336,11 +481,6 @@ class StateMachine(Node):
             mrk.pose.position.z = wpnt.vx_mps / self.max_speed
             mrk.pose.orientation.w = 1.0
             loc_markers.markers.append(mrk)
-
-        if len(loc_wpnts.wpnts) == 0:
-            self.get_logger().warn("No local waypoints published...")
-        else:
-            self.loc_wpnt_pub.publish(loc_wpnts)
 
         self.vis_loc_wpnt_pub.publish(loc_markers)
 
@@ -393,6 +533,16 @@ class StateMachine(Node):
     # MAIN LOOP #
     #############
     def main_loop_callback(self):
+        self._refresh_shape_geometry()
+        # Inputs cannot change inside one timer callback (single-threaded
+        # executor), so nested admission checks reuse this loop's geometry.
+        self._shape_geometry_fresh=True
+        try:
+            self._main_loop_body()
+        finally:
+            self._shape_geometry_fresh=False
+
+    def _main_loop_body(self):
         self.get_logger().debug(f"Current state: {self.state}")
         if self.params.force_state:
             self.state = self.params.force_state_choice
@@ -405,6 +555,10 @@ class StateMachine(Node):
         self.visualize_state(state=self.state)
 
         self.local_waypoints.wpnts = self.state_logic(self)
+        if (self.params.mode == 'head_to_head'
+                and self.params.overtake_mode == 'spliner'):
+            self.local_waypoints.wpnts=self._preserve_avoidance_stop_boundary(self.local_waypoints.wpnts)
+            self.local_waypoints.wpnts=self._safe_dispatch(self.local_waypoints.wpnts)
         self._pub_local_waypoints(self.local_waypoints)
 
         if self.params.mode == "head_to_head" and self.params.overtake_mode == "spliner":
@@ -426,5 +580,4 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
-
 

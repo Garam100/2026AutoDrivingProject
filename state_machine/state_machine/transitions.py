@@ -44,6 +44,11 @@ def head_to_head_transition(state_machine: StateMachine)->str:
 
 def SpliniGlobalTrackingTransition(state_machine: StateMachine) -> StateType:
     """Transitions for being in `StateType.GB_TRACK`"""
+    # Prefer a validated local approach independently of the center-only
+    # global-blockage trigger. Actual runs determine its timing benefit.
+    if (state_machine._check_availability_splini_wpts
+            and state_machine._check_ofree):
+        return StateType.OVERTAKE
     if state_machine._check_gbfree:
         return StateType.GB_TRACK
     return StateType.TRAILING
@@ -59,8 +64,8 @@ def SpliniTrailingTransition(state_machine: StateMachine) -> StateType:
     if gb_free and state_machine._check_close_to_raceline:
         return StateType.TRAILING_TO_GBTRACK
     elif (
-        not gb_free
-        and state_machine._check_availability_splini_wpts
+        # A clear, validated local path also completes an off-center rejoin.
+        state_machine._check_availability_splini_wpts
         and state_machine._check_ofree
     ):
         return StateType.OVERTAKE
@@ -87,8 +92,7 @@ def SpliniTrailingToGbtrackTransition(state_machine: StateMachine) -> StateType:
             return StateType.TRAILING_TO_GBTRACK
 
     elif (
-        not gb_free
-        and state_machine._check_availability_splini_wpts
+        state_machine._check_availability_splini_wpts
         and state_machine._check_ofree
     ):
         state_machine.trailing_to_gbtrack_count = 0
@@ -120,4 +124,3 @@ def SpliniFTGOnlyTransition(state_machine: StateMachine) -> StateType:
     if state_machine._check_close_to_raceline and state_machine._check_gbfree:
         return StateType.GB_TRACK
     return StateType.FTGONLY
-        
