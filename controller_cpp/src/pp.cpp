@@ -69,7 +69,7 @@ PP_Controller::main_loop(const std::string& state,
   const double yaw = pose_[2];
   const Vec2 v{ std::cos(yaw)*speed_now_, std::sin(yaw)*speed_now_ };
 
-  // lateral error (from frenet d)
+  // Tracking error belongs to the selected local path, including evasion.
   auto [lat_e_norm, lateral_error] = calc_lateral_error_norm();
   auto [L1_point, L1_distance] = calc_L1_point(lateral_error);
 
@@ -79,6 +79,23 @@ PP_Controller::main_loop(const std::string& state,
   const Vec2 la_pos{ pose_[0] + v[0]*adv_ts_sp, pose_[1] + v[1]*adv_ts_sp };
   const int idx_la = nearest_waypoint(la_pos, wp_);
   double global_speed = (idx_la >= 0) ? wp_[idx_la][2] : 0.0;
+  // Preview may look past a curve/braking minimum into a faster section.
+  // Never override the planner's bound at the actual projected position.
+  global_speed = std::min(global_speed, current_profile_speed());
+  global_speed = std::min(global_speed, regulated_path_speed());
+  // A long mostly-straight path can dilute the legacy curvature-weighted
+  // error reduction. Bound speed from the actual local-polyline error
+  // before state-specific trailing logic, without raising any lower bound.
+  if (tracking_error_gain != 0.0) {
+    if (!std::isfinite(tracking_error_gain) || tracking_error_gain < 0.0
+        || !std::isfinite(tracking_error_deadband) || tracking_error_deadband < 0.0
+        || !std::isfinite(lateral_error) || !std::isfinite(global_speed)) {
+      global_speed = 0.0;
+    } else {
+      const double excess = std::max(0.0, std::abs(lateral_error) - tracking_error_deadband);
+      global_speed *= std::exp(-tracking_error_gain * excess);
+    }
+  }
 
   if (state_ == "StateType.TRAILING" && opp_ && frenet_) {
     speed_command_ = trailing_controller(global_speed);
@@ -99,7 +116,71 @@ PP_Controller::main_loop(const std::string& state,
   // LATERAL (이미 계산한 L1을 재사용)
   double steering_angle = calc_steering_angle(L1_point, L1_distance, yaw, lat_e_norm, v);
 
+  // Rejoining can require a sharp command even on a straight reference.
+  // Apply the lateral-acceleration bound to the actual issued steering,
+  // after angle/rate limits, without raising any earlier speed bound.
+  if (lateral_accel_limit != 0.0) {
+    if (!std::isfinite(lateral_accel_limit) || lateral_accel_limit <= 0.0 ||
+      !std::isfinite(wheelbase) || wheelbase <= 0.0 || !std::isfinite(steering_angle))
+    {
+      speed = 0.0;
+    } else {
+      const double command_curvature = std::abs(std::tan(steering_angle) / wheelbase);
+      speed = std::isfinite(command_curvature) ?
+        std::min(speed, std::sqrt(lateral_accel_limit / std::max(command_curvature, 1e-6))) : 0.0;
+    }
+  }
+
   return {speed, 0.0, 0.0, steering_angle, L1_point, L1_distance, idx_nearest_wp_};
+}
+
+double PP_Controller::regulated_path_speed() const {
+  if (lateral_accel_limit==0.) return std::numeric_limits<double>::infinity();
+  if (!std::isfinite(lateral_accel_limit) || lateral_accel_limit<0.
+      || !std::isfinite(braking_accel_limit) || braking_accel_limit<=0.
+      || wp_.empty() || !std::isfinite(pose_[0]) || !std::isfinite(pose_[1])) return 0.;
+  std::size_t segment=0;
+  double fraction=0.,best=std::numeric_limits<double>::infinity();
+  for (std::size_t i=0;i<wp_.size();++i) {
+    const auto &a=wp_[i],&b=wp_[std::min(i+1,wp_.size()-1)];
+    if (!std::isfinite(a[0]) || !std::isfinite(a[1])) return 0.;
+    const double dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy;
+    const double t=len2>1e-12?clip(((pose_[0]-a[0])*dx+(pose_[1]-a[1])*dy)/len2,0.,1.):0.;
+    const double ex=pose_[0]-a[0]-t*dx,ey=pose_[1]-a[1]-t*dy;
+    if (ex*ex+ey*ey<best) {best=ex*ex+ey*ey;segment=i;fraction=t;}
+  }
+  auto limit=[&](double reference,double curvature) {
+    if (!std::isfinite(reference) || reference<0. || !std::isfinite(curvature)) return -1.;
+    return std::min(reference,std::sqrt(lateral_accel_limit/std::max(std::abs(curvature),1e-6)));
+  };
+  const auto &a=wp_[segment],&b=wp_[std::min(segment+1,wp_.size()-1)];
+  double bound=limit(a[2]+fraction*(b[2]-a[2]),a[5]+fraction*(b[5]-a[5]));
+  if (bound<0.) return 0.;
+  double distance=0.;
+  for (std::size_t i=segment+1;i<wp_.size();++i) {
+    distance+=std::hypot(wp_[i][0]-wp_[i-1][0],wp_[i][1]-wp_[i-1][1])*(i==segment+1?1.-fraction:1.);
+    const double value=limit(wp_[i][2],wp_[i][5]);
+    if (value<0. || !std::isfinite(distance)) return 0.;
+    bound=std::min(bound,std::sqrt(value*value+2.*braking_accel_limit*distance));
+  }
+  return bound;
+}
+
+double PP_Controller::current_profile_speed() const {
+  double best=std::numeric_limits<double>::infinity(), speed=0.0;
+  for (std::size_t i=0; i<wp_.size(); ++i) {
+    const auto &a=wp_[i], &b=wp_[std::min(i+1,wp_.size()-1)];
+    const double dx=b[0]-a[0], dy=b[1]-a[1], length2=dx*dx+dy*dy;
+    const double t=length2>1e-12 ? clip(((pose_[0]-a[0])*dx+(pose_[1]-a[1])*dy)/length2,0.,1.) : 0.;
+    const double ex=pose_[0]-a[0]-t*dx, ey=pose_[1]-a[1]-t*dy;
+    const double distance2=ex*ex+ey*ey;
+    if (distance2<best) {
+      best=distance2;
+      const double value=a[2]+t*(b[2]-a[2]);
+      speed=std::isfinite(value) ? std::max(0.,value) : 0.;
+    }
+  }
+  return speed;
 }
 
 int PP_Controller::nearest_waypoint(const Vec2& position, const std::vector<WpRow>& waypoints) const {
@@ -120,17 +201,49 @@ PP_Controller::waypoint_at_distance_before_car(double distance,
                                                const std::vector<WpRow>& waypoints,
                                                int idx_waypoint_behind_car) const
 {
+  if (waypoints.empty()) return Vec2{pose_[0], pose_[1]};
   if (distance <= 0.0) distance = t_clip_min;
-  const double waypoints_distance = 0.1; // 동일 가정
-  const int d_index = static_cast<int>(distance/waypoints_distance + 0.5);
-  const int idx = std::min((int)waypoints.size()-1, idx_waypoint_behind_car + d_index);
-  return Vec2{ waypoints[idx][0], waypoints[idx][1] };
+  const double radius2 = distance * distance;
+  const int first = std::max(0, std::min((int)waypoints.size()-1, idx_waypoint_behind_car));
+  // Nav2 RPP's geometric principle: choose the first forward intersection
+  // of the lookahead circle and the actual local polyline. A fixed index
+  // assumes 10 cm Cartesian spacing, which offset Frenet paths do not have.
+  for (int i=first; i<(int)waypoints.size(); ++i) {
+    const double bx=waypoints[i][0]-pose_[0], by=waypoints[i][1]-pose_[1];
+    if (bx*bx+by*by < radius2) continue;
+    if (i==first) return Vec2{waypoints[i][0],waypoints[i][1]};
+    const double ax=waypoints[i-1][0]-pose_[0], ay=waypoints[i-1][1]-pose_[1];
+    const double dx=bx-ax,dy=by-ay;
+    const double a=dx*dx+dy*dy,b=2.*(ax*dx+ay*dy),c=ax*ax+ay*ay-radius2;
+    if (a<=1e-12) continue;
+    const double discriminant=std::max(0.,b*b-4.*a*c);
+    const double t=clip((-b+std::sqrt(discriminant))/(2.*a),0.,1.);
+    return Vec2{pose_[0]+ax+t*dx,pose_[1]+ay+t*dy};
+  }
+  return Vec2{waypoints.back()[0],waypoints.back()[1]};
 }
 
 std::pair<double,double> PP_Controller::calc_lateral_error_norm() const {
-  // frenet d 사용
-  double lateral_error = 0.0;
-  if (frenet_) lateral_error = std::abs((*frenet_)[1]); // d
+  // The global Frenet d includes an intentional obstacle-avoidance offset.
+  // Project onto the commanded polyline so that only actual tracking error
+  // affects lookahead and speed. Segment projection avoids waypoint-spacing
+  // artifacts. A one-point/degenerate path falls back to its point distance.
+  double best_d2 = std::numeric_limits<double>::infinity();
+  for (std::size_t i = 0; i < wp_.size(); ++i) {
+    const double ax = wp_[i][0], ay = wp_[i][1];
+    const double bx = (i + 1 < wp_.size()) ? wp_[i + 1][0] : ax;
+    const double by = (i + 1 < wp_.size()) ? wp_[i + 1][1] : ay;
+    const double dx = bx - ax, dy = by - ay;
+    const double len2 = dx * dx + dy * dy;
+    const double t = len2 > 1e-12
+      ? clip(((pose_[0] - ax) * dx + (pose_[1] - ay) * dy) / len2, 0.0, 1.0)
+      : 0.0;
+    const double ex = pose_[0] - (ax + t * dx);
+    const double ey = pose_[1] - (ay + t * dy);
+    best_d2 = std::min(best_d2, ex * ex + ey * ey);
+  }
+  const double lateral_error = std::isfinite(best_d2)
+    ? std::sqrt(best_d2) : (frenet_ ? std::abs((*frenet_)[1]) : 0.0);
   const double max_lat_e = 0.5, min_lat_e = 0.0;
   const double lat_e_clip = clip(lateral_error, min_lat_e, max_lat_e);
   const double lat_e_norm = 0.5 * ((lat_e_clip - min_lat_e) / (max_lat_e - min_lat_e));
@@ -220,7 +333,7 @@ double PP_Controller::trailing_controller(double global_speed) {
 
   trailing_command_ = clip(opp_vs - p_value - i_value - d_value, 0.0, global_speed);
   if (!opp_visible && gap_actual_ > gap_should_) {
-    trailing_command_ = std::max(blind_trailing_speed, trailing_command_);
+    trailing_command_ = std::min(global_speed, std::max(blind_trailing_speed, trailing_command_));
   }
   return trailing_command_;
 }
@@ -246,7 +359,7 @@ PP_Controller::calc_L1_point(double lateral_error) {
 }
 
 double PP_Controller::calc_steering_angle(const Vec2& L1_point,
-                                          double L1_distance,
+                                          double /*L1_distance*/,
                                           double yaw,
                                           double lat_e_norm,
                                           const Vec2& v)
@@ -274,16 +387,29 @@ double PP_Controller::calc_steering_angle(const Vec2& L1_point,
     eta = std::asin( clip(dot / L1_norm, -1.0, 1.0) );
   }
 
-  double steer = std::atan( 2.0*wheelbase*std::sin(eta) / std::max(1e-6, L1_distance) );
+  // Pure Pursuit geometry uses the Euclidean chord to the selected carrot.
+  // The requested lookahead selects an index in Frenet s; on a bend or an
+  // offset path it is not the distance in kappa = 2*y_carrot / |carrot|^2.
+  double steer = std::atan( 2.0*wheelbase*std::sin(eta) / std::max(1e-6, L1_norm) );
 
   steer = acc_scaling(steer);
   steer = speed_steer_scaling(steer, speed_for_lu);
 
   // velocity-based scaling
-  steer *= clip(1.0 + (speed_now_/10.0), 1.0, 1.25);
+  steer *= clip(1.0 + speed_steer_gain*speed_now_, 1.0, 1.25);
 
-  // rate limit
-  const double threshold = 0.42;
+  // Align the stored command with the simulator's attainable angle/rate.
+  // Otherwise an unattainable stored angle can keep the plant saturated
+  // even after pursuit asks for countersteering (command windup).
+  if (std::isfinite(steering_angle_limit) && steering_angle_limit > 0.0) {
+    steer = clip(steer, -steering_angle_limit, steering_angle_limit);
+    curr_steering_angle_ = clip(curr_steering_angle_, -steering_angle_limit, steering_angle_limit);
+  }
+  double threshold = 0.42;
+  if (std::isfinite(steering_rate_limit)) {
+    threshold = (steering_rate_limit > 0.0 && loop_rate > 0.0)
+      ? std::min(threshold, steering_rate_limit / loop_rate) : 0.0;
+  }
   if (std::abs(steer - curr_steering_angle_) > threshold) {
     // logger_info("[PP] steering angle clipped");
   }

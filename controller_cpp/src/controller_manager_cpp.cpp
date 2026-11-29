@@ -246,11 +246,18 @@ private:
 
     // wheelbase
     double wheelbase = 0.33; // fallback
+    double sim_angle_limit = 0.0, sim_rate_limit = 0.0;
     const auto share_dir = ament_index_cpp::get_package_share_directory("stack_master");
     if (sim_) {
       const std::string cfg = share_dir + "/config/" + racecar_version_ + "/sim_params.yaml";
       YAML::Node y = YAML::LoadFile(cfg);
       wheelbase = y["lr"].as<double>() + y["lf"].as<double>();
+      sim_angle_limit = std::min(std::abs(y["s_min"].as<double>()), std::abs(y["s_max"].as<double>()));
+      sim_rate_limit = std::min(std::abs(y["sv_min"].as<double>()), std::abs(y["sv_max"].as<double>()));
+      if (!std::isfinite(sim_angle_limit) || !std::isfinite(sim_rate_limit) ||
+          sim_angle_limit <= 0.0 || sim_rate_limit <= 0.0) {
+        throw std::runtime_error("Invalid original simulator steering limits");
+      }
     } else {
       const std::string cfg = share_dir + "/config/" + racecar_version_ + "/vesc.yaml";
       YAML::Node y = YAML::LoadFile(cfg);
@@ -287,6 +294,28 @@ private:
       [this](const std::string &s){ RCLCPP_INFO(this->get_logger(), "%s", s.c_str());},
       [this](const std::string &s){ RCLCPP_WARN(this->get_logger(), "%s", s.c_str());}
     );
+    if (sim_) {
+      pp_controller_->steering_angle_limit = sim_angle_limit;
+      pp_controller_->steering_rate_limit = sim_rate_limit;
+      RCLCPP_INFO(get_logger(), "PP simulator steering limits: +/-%.4f rad, %.3f rad/s",
+        sim_angle_limit, sim_rate_limit);
+    }
+    auto limit_parameter=[&](const std::string& name,double fallback,double low,double high,double step=.1) {
+      rcl_interfaces::msg::FloatingPointRange range;
+      range.from_value=low;range.to_value=high;range.step=step;
+      const double selected=has_parameter(name)?get_parameter(name).as_double():fallback;
+      if (!std::isfinite(selected) || selected<low || selected>high)
+        throw std::runtime_error("Invalid PP speed limit parameter: "+name);
+      // NodeOptions auto-declares startup overrides without our range.
+      // Re-declare the same selected value with its runtime descriptor.
+      if (has_parameter(name)) undeclare_parameter(name);
+      return declare_parameter<double>(name,selected,param_desc(range));
+    };
+    pp_controller_->lateral_accel_limit=limit_parameter("pp_lateral_accel_limit",0.,0.,15.);
+    pp_controller_->braking_accel_limit=limit_parameter("pp_braking_accel_limit",5.,.1,10.);
+    pp_controller_->tracking_error_gain=limit_parameter("pp_tracking_error_gain",0.,0.,20.);
+    pp_controller_->tracking_error_deadband=limit_parameter("pp_tracking_error_deadband",.05,0.,.5,.001);
+    pp_controller_->speed_steer_gain=limit_parameter("pp_speed_steer_gain",.1,0.,.1,.001);
   }
 
   void init_ftg_controller() {
@@ -452,6 +481,16 @@ private:
       pp_controller_->t_clip_min                = get_parameter("t_clip_min").as_double();
       pp_controller_->t_clip_max                = get_parameter("t_clip_max").as_double();
       pp_controller_->m_l1                      = get_parameter("m_l1").as_double();
+        pp_controller_->lateral_accel_limit       = get_parameter("pp_lateral_accel_limit").as_double();
+        pp_controller_->braking_accel_limit       = get_parameter("pp_braking_accel_limit").as_double();
+        const double tracking_gain = get_parameter("pp_tracking_error_gain").as_double();
+        const double tracking_deadband = get_parameter("pp_tracking_error_deadband").as_double();
+        if (tracking_gain != pp_controller_->tracking_error_gain || tracking_deadband != pp_controller_->tracking_error_deadband) {
+          RCLCPP_INFO(get_logger(), "PP local tracking-error cap gain=%.2f, deadband=%.3fm", tracking_gain,tracking_deadband);
+        }
+        pp_controller_->tracking_error_gain = tracking_gain;
+        pp_controller_->tracking_error_deadband = tracking_deadband;
+        pp_controller_->speed_steer_gain = get_parameter("pp_speed_steer_gain").as_double();
       pp_controller_->q_l1                      = get_parameter("q_l1").as_double();
       pp_controller_->speed_lookahead           = get_parameter("speed_lookahead").as_double();
       pp_controller_->lat_err_coeff             = get_parameter("lat_err_coeff").as_double();

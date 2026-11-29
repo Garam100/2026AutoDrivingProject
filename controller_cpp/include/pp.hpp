@@ -7,6 +7,7 @@
 #include <cmath>
 #include <algorithm>
 #include <optional>
+#include <limits>
 
 class PP_Controller {
 public:
@@ -66,6 +67,16 @@ public:
   bool   prioritize_dyn;
   double trailing_gap, trailing_p_gain, trailing_i_gain, trailing_d_gain, blind_trailing_speed, trailing_to_gbtrack_speed_scale;
   double loop_rate, wheelbase;
+  // Populated from the original simulator YAML only; infinity preserves
+  // the existing real-car path unless limits are explicitly configured.
+  double steering_angle_limit{std::numeric_limits<double>::infinity()};
+  double steering_rate_limit{std::numeric_limits<double>::infinity()};
+  double lateral_accel_limit{0.0};  // zero preserves unregulated behavior
+  double braking_accel_limit{5.0};
+  double tracking_error_gain{0.0};  // opt-in additional local-error speed cap
+  double tracking_error_deadband{0.05};  // preserve existing default noise allowance
+  // Legacy speed-dependent steering amplification: steer *= clip(1+gain*v,1,1.25).
+  double speed_steer_gain{0.1};
 
   // 상태 플래그 (원본 코드와 호환)
   bool flag1{false};
@@ -108,6 +119,8 @@ private:
   static inline double norm2(double x, double y) { return std::sqrt(x*x + y*y); }
 
   int nearest_waypoint(const Vec2& position, const std::vector<WpRow>& waypoints) const;
+  double current_profile_speed() const;
+  double regulated_path_speed() const;
   Vec2 waypoint_at_distance_before_car(double distance,
                                        const std::vector<WpRow>& waypoints,
                                        int idx_waypoint_behind_car) const;
