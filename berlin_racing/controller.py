@@ -718,13 +718,24 @@ class RaceController(MotionNode):
                 measured = self.near_scan
                 requested = 0.
                 if measured is not None and 0. <= command_time-measured[0] <= .11:
+                    course = self.course
                     points = measured[1]
-                    state = (points,command_time-measured[0],speed,yaw_rate,previous_steer)
-                    for candidate in (nominal_speed,min(nominal_speed,.90),
-                                      min(nominal_speed,.52),min(nominal_speed,.28)):
-                        for direction in (steering,minimum_steer,maximum_steer):
-                            if forward_clear(*state,direction,candidate,self.course.vehicle,
-                                             self.course.pullaway_nose):
+                    age = command_time-measured[0]
+                    state = vehicle_state(*xy,yaw,speed,yaw_rate,actual_steer,course.vehicle)
+                    geometry = course.distance,course.origin,course.resolution,occupied
+                    room = footprint_margin(state,*geometry)
+                    required = max(.030,min(.057,room-.004))
+                    directions = steering, .5*(steering+minimum_steer), .5*(steering+maximum_steer)
+                    for candidate in (nominal_speed,min(nominal_speed,.90),min(nominal_speed,.52),
+                                      min(nominal_speed,.28)):
+                        for direction in directions:
+                            if not forward_clear(points,age,speed,yaw_rate,actual_steer,
+                                                 direction,candidate,course.vehicle,course.pullaway_nose):
+                                continue
+                            clearance = body_forecast(*xy,yaw,speed,yaw_rate,previous_steer,
+                                                      direction,candidate,*geometry,
+                                                      course.vehicle,actual_steer)
+                            if clearance >= required:
                                 requested,steering = candidate,direction
                                 break
                         if requested > 0.:

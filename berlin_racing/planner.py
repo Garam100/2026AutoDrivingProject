@@ -7,7 +7,7 @@ from numba import njit
 import numpy as np
 from rclpy.qos import qos_profile_sensor_data
 from scipy.interpolate import CubicSpline
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, map_coordinates
 from sensor_msgs.msg import LaserScan
 
 from .motion import MotionNode
@@ -20,6 +20,117 @@ CELL = .075
 OFFSETS = np.arange(-23, 24) * CELL
 MOVES = np.arange(-3, 4)
 HORIZON = 49
+
+# recovery_clearance 함수는 Kimwoo666 담당
+@njit(cache=True)
+def recovery_clearance(x, y, yaw, walls, occupied, origin, resolution, half_length, half_width):
+    """Check the rectangular footprint for a low-speed forward manoeuvre."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    room = np.inf
+    for front in (-half_length, -.5*half_length, 0., .5*half_length, half_length):
+        for side in (-half_width, 0., half_width):
+            gx = (x + c*front - s*side - origin[0])/resolution-.5
+            gy = (y + s*front + c*side - origin[1])/resolution-.5
+            i, j = math.floor(gy), math.floor(gx)
+            if i < 0 or j < 0 or i+1 >= walls.shape[0] or j+1 >= walls.shape[1]:
+                return -np.inf
+            dx, dy = gx-j, gy-i
+            gap = (1-dx)*((1-dy)*walls[i,j]+dy*walls[i+1,j])
+            gap += dx*((1-dy)*walls[i,j+1]+dy*walls[i+1,j+1])
+            if gap < .030:
+                return -np.inf
+            room = min(room, gap)
+    for ox, oy, radius in occupied:
+        dx, dy = ox-x, oy-y
+        if dx*dx+dy*dy > 2.:
+            continue
+        a, b = abs(c*dx+s*dy)-half_length, abs(-s*dx+c*dy)-half_width
+        gap = math.hypot(max(a,0.), max(b,0.)) + min(max(a,b),0.) - radius
+        room = min(room, gap)
+    return room
+
+
+# forward_recovery 함수는 Kimwoo666 담당
+@njit(cache=True)
+def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resolution,
+                     half_length, half_width, max_curve):
+    """Search a short forward-only path starting at the estimated vehicle pose."""
+    width, depth, step = 20, 24, .10
+    bends = (-max_curve, -.5*max_curve, 0., .5*max_curve, max_curve)
+    tracks = np.empty((depth+1, width, 3))
+    parents = np.empty((depth+1, width), dtype=np.int64)
+    penalty = np.zeros(width)
+    tracks[0,0] = xy[0], xy[1], yaw
+    count = 1
+    best_depth = 0
+    best_slot = 0
+    initial = recovery_clearance(xy[0],xy[1],yaw,walls,occupied,origin,resolution,
+                                 half_length, half_width)
+    if initial < .008:
+        return np.empty((0,3))
+    minimum = min(initial, .018)
+    candidates = np.empty((width*len(bends), 3))
+    scores = np.empty(len(candidates))
+    slots = np.empty(len(candidates), dtype=np.int64)
+    costs = np.empty(len(candidates))
+    exits = np.empty(len(candidates), dtype=np.bool_)
+    for level in range(1, depth+1):
+        total = 0
+        for parent in range(count):
+            x, y, angle = tracks[level-1,parent]
+            for curve in bends:
+                turn = step*curve
+                hx = x + .5*step*math.cos(angle+.25*turn)
+                hy = y + .5*step*math.sin(angle+.25*turn)
+                first = recovery_clearance(hx,hy,angle+.5*turn,walls,occupied,
+                                           origin,resolution,half_length,half_width)
+                nx, ny, end = x+step*math.cos(angle+.5*turn), y+step*math.sin(angle+.5*turn), angle+turn
+                room = recovery_clearance(nx,ny,end,walls,occupied,origin,resolution,
+                                          half_length,half_width)
+                if min(first,room) < minimum:
+                    continue
+                station = np.argmin((center[:,0]-nx)**2+(center[:,1]-ny)**2)
+                angle_error = abs((end-heading[station]+np.pi) % (2.*np.pi)-np.pi)
+                if angle_error > 1.25:
+                    continue
+                costs[total] = penalty[parent] + .015*abs(curve)
+                lateral = math.hypot(nx-center[station,0], ny-center[station,1])
+                scores[total] = .10*station-.42*lateral-.25*angle_error+.72*min(room,.18)-costs[total]
+                candidates[total] = nx,ny,end
+                slots[total] = parent
+                exits[total] = station >= 8 and angle_error < .86 and room >= .028
+                total += 1
+        count = 0
+        for _ in range(total):
+            index = np.argmax(scores[:total])
+            x, y, angle = candidates[index]
+            scores[index] = -np.inf
+            duplicate = False
+            for j in range(count):
+                px, py, pyaw = tracks[level,j]
+                if (x-px)**2 + (y-py)**2 < .038**2 and abs(angle-pyaw) < .105:
+                    duplicate = True
+                    break
+            if duplicate:
+                continue
+            tracks[level,count] = candidates[index]
+            parents[level,count] = slots[index]
+            penalty[count] = costs[index]
+            if exits[index] and level >= 11 and best_depth < level:
+                best_slot, best_depth = count, level
+            count += 1
+            if count == width:
+                break
+        if count == 0:
+            break
+    if best_depth == 0:
+        return np.empty((0,3))
+    path = np.empty((best_depth+1,3))
+    for level in range(best_depth,-1,-1):
+        path[level] = tracks[level,best_slot]
+        if level:
+            best_slot = parents[level,best_slot]
+    return path
 
 # box_clear 함수는 Kimwoo666 담당
 @njit(cache=True)
@@ -214,6 +325,8 @@ class LocalPlanner(MotionNode):
         self.last_plan = self.last_scan = 0.
         self.last_valid_plan = -math.inf
         self.plan_failures = self.verified_route_holds = self.short_paths = 0
+        self.recovery_plans = 0
+        self.recovering = False
         self.smooth_offset_paths = self.faster_path_updates = self.wider_turn_updates = 0
         self.path = self.create_publisher(WpntArray, PATH_TOPIC, 3)
         self.create_subscription(LaserScan, '/scan', self.read_scan, qos_profile_sensor_data)
@@ -235,6 +348,7 @@ class LocalPlanner(MotionNode):
         scene = self.obstacle_input.current(now)
         if scene is None:
             self.route = None
+            self.recovering = False
             self.publish_path()
             return
         s, d = self.course.project(xy)
@@ -269,20 +383,21 @@ class LocalPlanner(MotionNode):
         planning_occupied = occupied.copy()
         planning_occupied[:len(obstacles), 2] += min(.15, .08 + .010 * speed_now)
         old = np.zeros(HORIZON)
-        if self.route is not None:
+        if self.route is not None and not self.recovering:
             before, offsets = self.route[:2]
             advance = (s-before[0]+course.length*.5) % course.length-course.length*.5
             old = np.interp(advance+progress-s, before-before[0], offsets, right=0.)
         anchor = float(np.clip(old[0], d-.22, d+.22))
         first_direction = course.center(s % course.length, 1)
         anchor_yaw = math.atan2(first_direction[1], first_direction[0])
-        if self.route is not None:
+        if self.route is not None and not self.recovering:
             anchor_yaw = float(np.interp(advance, before-before[0], self.route[3][::3]))
         lattice_x = points[:,:,0].copy()
         lattice_y = points[:,:,1].copy()
         selected = None
-        searches = ((anchor, anchor_yaw, False, .48), (d, yaw, True, .48),
-                    (anchor, anchor_yaw, False, 1.65))
+        searches = ((d, yaw, True, .48),) if self.recovering else (
+            (anchor, anchor_yaw, False, .48), (d, yaw, True, .48),
+            (anchor, anchor_yaw, False, 1.65))
         for start_d, start_yaw, from_pose, curve_weight in searches:
             wider_turn = curve_weight > .48
             full_route = selected is not None and len(selected[0]) == HORIZON
@@ -377,6 +492,30 @@ class LocalPlanner(MotionNode):
                                 selected = shape,dense,option,angle
                         self.faster_path_updates += selected[2] is not path
                     break
+        align_for_exit = selected is not None and abs(
+            math.remainder(selected[3][0]-yaw,math.tau)) <= .27
+        needs_recovery = (selected is None or len(selected[0]) < 9
+                          or (self.recovering and not align_for_exit))
+        if speed_now < 2.6 and needs_recovery:
+            reference = s+np.arange(31)*.10
+            reference_xy, reference_normal = course.frames(reference)
+            reference_yaw = np.arctan2(-reference_normal[:,0], reference_normal[:,1])
+            vehicle = course.vehicle
+            curve_limit = .94*math.tan(min(-vehicle[8],vehicle[9]))/(vehicle[3]+vehicle[4])
+            escape = forward_recovery(xy,yaw,reference_xy,reference_yaw,course.wall_field,
+                                      occupied,course.origin,course.resolution,
+                                      course.half_length,course.half_width,curve_limit)
+            if len(escape):
+                path, heading = escape[:,:2].copy(), escape[:,2]
+                arc = .10*np.arange(len(path))
+                goal = np.minimum(.82,np.sqrt(2.*3.0*(arc[-1]-arc)))
+                self.route = s+arc, np.zeros(len(path)), path, heading, np.gradient(heading,arc), goal
+                self.last_valid_plan = now
+                self.recovery_plans += 1
+                self.recovering = True
+                return
+            if self.recovering and not align_for_exit:
+                selected = None
         if selected is None:
             self.plan_failures += 1
             self.retain_checked_route(xy,yaw,speed_now,occupied,now)
@@ -388,6 +527,7 @@ class LocalPlanner(MotionNode):
         )
         self.short_paths += len(offsets) < 4
         self.route = progress, offsets, path, yaw_fit, curvature, speed
+        self.recovering = False
         self.last_valid_plan = now
 
     # retain_checked_route 함수는 Kimwoo666 담당
@@ -435,7 +575,11 @@ class LocalPlanner(MotionNode):
         open_space = np.clip((braking_distance-.52)/.85, 0., 1.)
         reference_speed = (1.+.235*open_space)*course.speed(progress % course.length)
         grip = course.vehicle[0]*9.81
-        lateral_budget = grip*(.967+.012*open_space)
+        grid = (path-course.origin)/course.resolution-.5
+        wall_room = map_coordinates(course.wall_field,grid[:,::-1].T,order=1,cval=0.)
+        wall_space = np.clip((wall_room-.22)/.36,0.,1.)
+        # Leave lateral grip in reserve where a tracking error has little room.
+        lateral_budget = grip*(.73+.20*np.minimum(open_space,wall_space))
         turn_speed = np.sqrt(lateral_budget/np.maximum(np.abs(curvature), .065))
         gentle_bend = 1./(1.+5.*np.abs(curvature))
         obstacle_speed = 3.82+.54*gentle_bend+5.*np.maximum(braking_distance-.45,0.)
@@ -445,7 +589,9 @@ class LocalPlanner(MotionNode):
         if knot_count < HORIZON:
             speed[-1] = 0.
         for i in range(len(speed)-2, -1, -1):
-            speed[i] = min(speed[i], math.sqrt(speed[i+1]**2 + 2.*5.8*distances[i]))
+            release = min(wall_space[i+1],open_space[i+1])
+            slowing = 3.4+2.4*release
+            speed[i] = min(speed[i], math.sqrt(speed[i+1]**2 + 2.*slowing*distances[i]))
         return distances,yaw_fit,curvature,speed
 
 # warmup 함수는 Kimwoo666 담당
@@ -463,3 +609,6 @@ def warmup(course):
     checked_prefix(center,np.zeros(4),0,course.distance,occupied,*map_args)
     path_seconds(np.full(10,.1),np.full(11,4.),3.)
     refine_offsets(np.zeros(4),np.full(4,-.2),np.full(4,.2),np.zeros(4),0.)
+    heading = np.zeros(len(center))
+    forward_recovery(center[0],0.,center,heading,course.wall_field,occupied,*map_args,
+                     course.half_length,course.half_width,1.25)

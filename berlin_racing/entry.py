@@ -66,7 +66,7 @@ def main():
         if 'planner' in nodes:
             local = nodes['planner']
             print('plan_failures', local.plan_failures, 'verified_route_holds',
-                  local.verified_route_holds, flush=True)
+                  local.verified_route_holds, 'recovery_plans', local.recovery_plans, flush=True)
         if 'controller' in nodes:
             drive = nodes['controller']
             ticks = np.asarray(drive.tick_timings)
