@@ -11,6 +11,7 @@ from scipy.ndimage import distance_transform_edt
 WB, MAXST = 0.3302, 0.4189
 
 
+# hybrid_astar 함수는 이석규 담당
 def hybrid_astar(x, y, yaw, wall_dist_fn, obs, s_of, psi_of, L, offs, rad, goal_prog=3.5, margin=0.02,
                  budget=0.4, half=4.5, cell=0.05, step=0.2, res_xy=0.1, res_th=math.radians(7.5), w=2.0, steer_max=None):
     """Returns (path Nx3 or None, info). s_of(xy Nx2) -> s array; psi_of(s array) -> raceline heading."""
@@ -32,6 +33,7 @@ def hybrid_astar(x, y, yaw, wall_dist_fn, obs, s_of, psi_of, L, offs, rad, goal_
     need = rad + margin
     co, si = np.cos, np.sin
 
+    # free 함수는 이석규 담당
     def free(px, py, th):
         c = ((px + offs * co(th) - gx0) / cell).astype(int); r = ((py + offs * si(th) - gy0) / cell).astype(int)
         if c.min() < 0 or r.min() < 0 or c.max() >= n or r.max() >= n:
@@ -60,6 +62,7 @@ def hybrid_astar(x, y, yaw, wall_dist_fn, obs, s_of, psi_of, L, offs, rad, goal_
     GEO = dijkstra(G, directed=False, indices=sr * n + sc, limit=goal_prog + 3.0).reshape(n, n)
     PG = np.where(np.isfinite(GEO) & (SP >= 0) & (SP > GEO - 1.0) & (SP < GEO + 1.0), np.minimum(GEO, SP), 0.0)
 
+    # prog 함수는 이석규 담당
     def prog(px, py):
         c = int((px - gx0) / cell); r = int((py - gy0) / cell)
         if c < 0 or r < 0 or c >= n or r >= n:

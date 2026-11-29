@@ -42,6 +42,7 @@ def head_to_head_transition(state_machine: StateMachine)->str:
             raise ValueError(f"Invalid state {state_machine.state}")
 
 
+# SpliniGlobalTrackingTransition 함수 (수정: 이석규)
 def SpliniGlobalTrackingTransition(state_machine: StateMachine) -> StateType:
     """Transitions for being in `StateType.GB_TRACK`"""
     # Prefer a validated local approach independently of the center-only
@@ -53,6 +54,7 @@ def SpliniGlobalTrackingTransition(state_machine: StateMachine) -> StateType:
         return StateType.GB_TRACK
     return StateType.TRAILING
 
+# SpliniTrailingTransition 함수 (수정: 이석규)
 def SpliniTrailingTransition(state_machine: StateMachine) -> StateType:
     """Transitions for being in `StateType.TRAILING`"""
     gb_free = state_machine._check_gbfree
@@ -72,6 +74,7 @@ def SpliniTrailingTransition(state_machine: StateMachine) -> StateType:
     else:
         return StateType.TRAILING
 
+# SpliniTrailingToGbtrackTransition 함수 (수정: 이석규)
 def SpliniTrailingToGbtrackTransition(state_machine: StateMachine) -> StateType:
     """Transitions for being in `StateType.TRAILING_TO_GBTRACK`"""
     # GB_TRACK 이외의 다른 상태로 return 할 때에는 trailing_to_gbtrack_count를 0으로 리셋해주기

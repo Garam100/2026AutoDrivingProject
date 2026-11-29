@@ -18,6 +18,7 @@ class FrenetConverter:
 
         self.build_raceline()
 
+    # build_raceline 함수 (수정: 이석규)
     def build_raceline(self):
         self.waypoints_s = [0.0]
         prev_wpnt_x =  self.waypoints_x[0]
@@ -32,6 +33,7 @@ class FrenetConverter:
         self.raceline_length = self.waypoints_s[-1]
         self._waypoint_tree=cKDTree(np.column_stack([self.waypoints_x,self.waypoints_y]))
 
+    # get_frenet 함수 (수정: 이석규)
     def get_frenet(self, x, y, s=None) -> np.array:
         # Compute Frenet coordinates for a given (x, y) point
         self.closest_index = self.get_closest_index(x, y) #update idx for other functionalities
@@ -43,6 +45,7 @@ class FrenetConverter:
 
         return np.array([s, d])
 
+    # get_approx_s 함수 (수정: 이석규)
     def get_approx_s(self, x, y) -> float:
         """
         Finds the s-coordinate of the given point by finding the nearest waypoint.
@@ -69,6 +72,7 @@ class FrenetConverter:
         
         return np.array([s_dot, d_dot])
 
+    # get_closest_index 함수 (수정: 이석규)
     def get_closest_index(self, x, y) -> int:
         """
         Finds the index of the closest waypoint to the given point.
@@ -83,6 +87,7 @@ class FrenetConverter:
         self.closest_index = self._nearest_indices(x,y)
         return self.closest_index
 
+    # _nearest_indices 함수는 이석규 담당
     def _nearest_indices(self,x,y):
         """Exact nearest seed with legacy lowest-index ties and invalid rows."""
         count=len(x)

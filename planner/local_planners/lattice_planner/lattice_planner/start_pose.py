@@ -10,6 +10,7 @@ import rclpy
 from geometry_msgs.msg import PoseWithCovarianceStamped
 
 
+# main 함수는 이석규 담당
 def main():
     rclpy.init()
     n = rclpy.create_node('start_pose')

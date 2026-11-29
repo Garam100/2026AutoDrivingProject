@@ -241,6 +241,7 @@ private:
     );
   }
 
+  // init_pp_controller 함수 (수정: 이석규)
   void init_pp_controller() {
     load_l1_params_from_yaml_();
 
@@ -451,6 +452,7 @@ private:
     return d;
   }
 
+  // on_parameter_event_ 함수 (수정: 이석규)
   void on_parameter_event_(const rcl_interfaces::msg::ParameterEvent::SharedPtr event) {
     // 이 노드의 파라미터만 처리
     if (event->node != this->get_fully_qualified_name() || mode_ == "FTG")

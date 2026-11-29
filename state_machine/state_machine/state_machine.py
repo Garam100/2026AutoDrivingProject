@@ -30,6 +30,7 @@ def time_to_float(time_instant: Time):
 
 class StateMachine(Node):
 
+    # __init__ 함수 (수정: 이석규)
     def __init__(self):
         super().__init__(
             'state_machine',
@@ -135,6 +136,7 @@ class StateMachine(Node):
     def battery_cb(self, msg: VescStateStamped):
         self.battery_level = msg.state.voltage_input
 
+    # glb_wpnts_scaled_cb 함수 (수정: 이석규)
     def glb_wpnts_scaled_cb(self, data: WpntArray):
         """
         Callback function of velocity interpolator subscriber.
@@ -157,11 +159,13 @@ class StateMachine(Node):
         self.get_logger().debug(f'[WAYPOINTS] track_length={self.track_length:.3f} '
                                f'wpnt_dist={self.wpnt_dist:.4f} gb_max_idx={self.gb_max_idx}')
 
+    # glb_wpnts_cb 함수 (수정: 이석규)
     def glb_wpnts_cb(self, data: WpntArray):
         self.max_speed = max([wpnt.vx_mps for wpnt in data.wpnts])
         # 로그: 글로벌 웨이포인트 최고 속도
         self.get_logger().debug(f'[WAYPOINTS] max_speed (from global) = {self.max_speed:.3f} m/s')
 
+    # _subscribe_state_snapshot 함수는 이석규 담당
     def _subscribe_state_snapshot(self,message_type,topic,callback):
         return self.create_subscription(message_type,topic,callback,1)
 
@@ -169,6 +173,7 @@ class StateMachine(Node):
         self.cur_s = msg.pose.pose.position.x
         self.cur_d = msg.pose.pose.position.y
 
+    # avoidance_cb 함수 (수정: 이석규)
     def avoidance_cb(self, data: OTWpntArray):
         """Subscribes to spliner waypoints"""
         if len(data.wpnts) > 0:
@@ -184,6 +189,7 @@ class StateMachine(Node):
             self.last_valid_avoidance_wpnts = None
             self.splini_ttl_counter = -1
 
+    # obstacles_cb 함수 (수정: 이석규)
     def obstacles_cb(self, data):
         self._raw_obstacles=list(data.obstacles)
         if len(data.obstacles) != 0:
@@ -191,9 +197,11 @@ class StateMachine(Node):
         else:
             self.obstacles = []
 
+    # _fitted_shapes_cb 함수는 이석규 담당
     def _fitted_shapes_cb(self,message):
         self._shape_cache.update(message.data,self.get_clock().now().nanoseconds)
 
+    # _refresh_shape_geometry 함수는 이석규 담당
     def _refresh_shape_geometry(self):
         checker=getattr(self,'_footprint_checker',None);cache=getattr(self,'_shape_cache',None)
         if not getattr(self,'use_fitted_shapes',False) or cache is None or checker is None:return
@@ -222,6 +230,7 @@ class StateMachine(Node):
     def _check_close_to_raceline(self) -> bool:
         return np.abs(self.cur_d) < self.params.gb_ego_width_m  # [m]
 
+    # _check_ofree 함수 (수정: 이석규)
     @property
     def _check_ofree(self) -> bool:
         if (getattr(self,'_footprint_checker',None) is not None
@@ -288,6 +297,7 @@ class StateMachine(Node):
             self.get_logger().error(f"Unknown overtake planner")
             raise NotImplementedError
 
+    # _waypoints_are_clear 함수는 이석규 담당
     def _waypoints_are_clear(self, path) -> bool:
         """Gate the path actually dispatched, including the current body.
 
@@ -324,6 +334,7 @@ class StateMachine(Node):
             return False
         return checker.clear(xy,psi,future_obstacles,self.params.lateral_width_ot_m)
 
+    # _safe_dispatch 함수는 이석규 담당
     def _safe_dispatch(self, path):
         """Brake along the last verified direction, without steering inward.
 
@@ -415,6 +426,7 @@ class StateMachine(Node):
     ###########
     # HELPERS #
     ###########
+    # get_splini_wpts 함수 (수정: 이석규)
     def get_splini_wpts(self) -> WpntArray:
         """Obtain the waypoints by fusing those obtained by spliner with the global ones."""
         splini_glob = self.glb_wpnts.copy()
@@ -429,6 +441,7 @@ class StateMachine(Node):
             self.get_logger().warn(f"No valid avoidance waypoints, passing global waypoints")
         return splini_glob
 
+    # _preserve_avoidance_stop_boundary 함수는 이석규 담당
     def _preserve_avoidance_stop_boundary(self, proposed):
         """Dispatch a verified stopping prefix without an unplanned global tail.
 
@@ -446,6 +459,7 @@ class StateMachine(Node):
     ###############
     # PUB HELPERS #
     ###############
+    # _pub_local_waypoints 함수 (수정: 이석규)
     def _pub_local_waypoints(self, wpts: WpntArray):
         loc_wpnts = wpts
         now=self.get_clock().now()
@@ -532,6 +546,7 @@ class StateMachine(Node):
     #############
     # MAIN LOOP #
     #############
+    # main_loop_callback 함수 (수정: 이석규)
     def main_loop_callback(self):
         self._refresh_shape_geometry()
         # Inputs cannot change inside one timer callback (single-threaded
@@ -542,6 +557,7 @@ class StateMachine(Node):
         finally:
             self._shape_geometry_fresh=False
 
+    # _main_loop_body 함수는 이석규 담당
     def _main_loop_body(self):
         self.get_logger().debug(f"Current state: {self.state}")
         if self.params.force_state:

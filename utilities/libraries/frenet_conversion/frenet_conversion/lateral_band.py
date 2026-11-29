@@ -7,6 +7,7 @@ the exact Cartesian polygon-distance check must still admit final paths.
 import numpy as np
 
 
+# forbidden_lateral_band 함수는 이석규 담당
 def forbidden_lateral_band(reference,normals,yaw,length,width,polygon,clearance,center_offset=0.):
     reference,normals,yaw,polygon=[np.asarray(x,dtype=float) for x in [reference,normals,yaw,polygon]]
     if (reference.ndim!=2 or reference.shape[1]!=2 or normals.shape!=reference.shape

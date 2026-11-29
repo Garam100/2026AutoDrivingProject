@@ -14,6 +14,7 @@ LIFETIME_NS=2_000_000_000
 CERTIFICATE_LIFETIME_NS=30_000_000_000
 
 
+# declare_shape_usage 함수는 이석규 담당
 def declare_shape_usage(node):
     """Opt-in fixed startup configuration shared by both path consumers."""
     from rcl_interfaces.msg import ParameterDescriptor,ParameterType,FloatingPointRange
@@ -27,10 +28,12 @@ def declare_shape_usage(node):
     return enabled,ShapeCache(float(node.get_parameter('known_square_side').value)) if enabled else None
 
 
+# _integer 함수는 이석규 담당
 def _integer(value):
     return type(value) is int and 0<=value<10**19
 
 
+# _polygon 함수는 이석규 담당
 def _polygon(value):
     p=np.asarray(value,dtype=float)
     if p.ndim!=2 or p.shape[1]!=2 or not 3<=len(p)<=64 or not np.isfinite(p).all() or np.max(np.abs(p))>1e5:
@@ -45,24 +48,29 @@ def _polygon(value):
     return p
 
 
+# _contains 함수는 이석규 담당
 def _contains(poly,points):
     edges=np.roll(poly,-1,axis=0)-poly;rel=points[None,:,:]-poly[:,None,:]
     cross=edges[:,None,0]*rel[:,:,1]-edges[:,None,1]*rel[:,:,0]
     return bool(np.all(cross>=-1e-8) or np.all(cross<=1e-8))
 
 
+# _span 함수는 이석규 담당
 def _span(points):
     return float(np.max(np.linalg.norm(points[:,None,:]-points[None,:,:],axis=2)))
 
 
+# _reject_constant 함수는 이석규 담당
 def _reject_constant(value):
     raise ValueError('Nonfinite JSON value')
 
 
+# shape_packet 함수는 이석규 담당
 def shape_packet(records,invalidated,side=.30):
     return json.dumps(dict(schema=1,frame='map',side=side,objects=records,invalidated=invalidated),allow_nan=False)
 
 
+# roi_regions 함수는 이석규 담당
 def roi_regions(ss,ds,beams,boxes,length,padding=.10):
     """Keep raw beam identity and expose association conflicts explicitly."""
     ss,ds=np.asarray(ss,dtype=float),np.asarray(ds,dtype=float)
@@ -87,16 +95,20 @@ def roi_regions(ss,ds,beams,boxes,length,padding=.10):
                  unique=bool(np.all(count[mask]==1))) for b,mask in zip(valid,masks)]
 
 
+# TemporalShapeGate 클래스는 이석규 담당
 class TemporalShapeGate:
+    # __init__ 함수는 이석규 담당
     def __init__(self,side=.30):
         if not np.isfinite(side) or not .01<=side<=5.:raise ValueError('Invalid known side')
         self.side=float(side);self.history={};self.accepted={}
         self.certificates={};self.confirmation_history={}
 
+    # invalidate 함수는 이석규 담당
     def invalidate(self,ident):
         self.history.pop(ident,None);self.accepted.pop(ident,None)
         self.certificates.pop(ident,None);self.confirmation_history.pop(ident,None)
 
+    # quarantine 함수는 이석규 담당
     def quarantine(self,ident,keep_fit_history=False):
         """Revoke public admission; retain bounded evidence only for NEW proof.
 
@@ -108,6 +120,7 @@ class TemporalShapeGate:
         self.accepted.pop(ident,None)
         self.confirmation_history.pop(ident,None)
 
+    # get 함수는 이석규 담당
     def get(self,ident,now_ns):
         record=self.accepted.get(ident)
         if record is None:return None
@@ -119,6 +132,7 @@ class TemporalShapeGate:
             return None
         return copy.deepcopy(record)
 
+    # records 함수는 이석규 담당
     def records(self,now_ns):
         for ident,record in list(self.certificates.items()):
             if now_ns-record['stamp_ns']>CERTIFICATE_LIFETIME_NS:self.invalidate(ident)
@@ -130,6 +144,7 @@ class TemporalShapeGate:
             self.accepted.pop(record['id'],None)
         return [r for r in records if r['id'] in self.accepted]
 
+    # confirm 함수는 이석규 담당
     def confirm(self,ident,stamp_ns,sensor,beams,points,track_center,now_ns,static,unique,pose_error,ray_support):
         """Fresh measurements of a previously fitted, bounded static object.
 
@@ -185,6 +200,7 @@ class TemporalShapeGate:
         except (ValueError,TypeError,KeyError,OverflowError):
             self.invalidate(ident);return None
 
+    # observe 함수는 이석규 담당
     def observe(self,ident,stamp_ns,fit,sensor,beams,track_center,now_ns,static,unique,pose_error,frame='map',ray_support=None):
         if not _integer(ident) or not _integer(stamp_ns) or not _integer(now_ns):return None
         if static is not True or unique is not True or frame!='map':
@@ -246,10 +262,13 @@ class TemporalShapeGate:
         return copy.deepcopy(record)
 
 
+# ShapeCache 클래스는 이석규 담당
 class ShapeCache:
+    # __init__ 함수는 이석규 담당
     def __init__(self,side=.30):
         self.side=float(side);self.entries={};self.snapshot_stamp_ns=-1
 
+    # get 함수는 이석규 담당
     def get(self,ident,now_ns):
         r=self.entries.get(ident)
         if r is None or not 0<=now_ns-r['stamp_ns']<=LIFETIME_NS:return None
@@ -257,6 +276,7 @@ class ShapeCache:
         if evidence is not None and not 0<=now_ns-evidence['stamp_ns']<=CERTIFICATE_LIFETIME_NS:return None
         return copy.deepcopy(r)
 
+    # geometry 함수는 이석규 담당
     def geometry(self,obstacles,converter,length,now_ns):
         """One immutable geometry snapshot for admission and planning bounds."""
         originals=list(obstacles);adjusted=copy.deepcopy(originals);polygons={};blocked=set();records={}
@@ -292,6 +312,7 @@ class ShapeCache:
             except (ValueError,TypeError,AttributeError,IndexError):continue
         return adjusted,polygons
 
+    # update 함수는 이석규 담당
     def update(self,text,now_ns):
         if not isinstance(text,str) or len(text)>65536 or not _integer(now_ns):return 0
         try:

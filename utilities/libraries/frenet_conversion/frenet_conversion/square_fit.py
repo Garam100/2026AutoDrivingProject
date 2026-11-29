@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 
+# SquareFit 클래스는 이석규 담당
 @dataclass(frozen=True)
 class SquareFit:
     center: tuple
@@ -24,9 +25,12 @@ class SquareFit:
     association_proven: bool = False
 
 
+# _convex_hull 함수는 이석규 담당
 def _convex_hull(points):
     points=sorted(set(map(tuple,points)))
+    # cross 함수는 이석규 담당
     def cross(o,a,b):return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0])
+    # half 함수는 이석규 담당
     def half(sequence):
         out=[]
         for point in sequence:
@@ -36,12 +40,14 @@ def _convex_hull(points):
     return tuple(half(points)[:-1]+half(reversed(points))[:-1])
 
 
+# _row_nanmedian 함수는 이석규 담당
 def _row_nanmedian(a):
     """np.nanmedian(a, axis=1) for 2-D a, without the masked-array path numpy uses for short rows."""
     s=np.sort(a,axis=1);c=np.sum(~np.isnan(a),axis=1);r=np.arange(len(a))
     m=(s[r,np.maximum(c-1,0)//2]+s[r,c//2])/2.
     return np.where(c>0,m,np.nan)
 
+# fit_visible_square 함수는 이석규 담당
 def fit_visible_square(points,sensor,side):
     """Return a geometric hypothesis orNone; object association is external.
 

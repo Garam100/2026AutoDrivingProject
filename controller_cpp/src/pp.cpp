@@ -45,6 +45,7 @@ PP_Controller::PP_Controller(
     loop_rate(loop_rate_), wheelbase(wheelbase_),
     logger_info(logger_info_), logger_warn(logger_warn_) {}
 
+// main_loop 함수 (수정: 이석규)
 PP_Controller::Output
 PP_Controller::main_loop(const std::string& state,
                          const std::optional<Pose3>& position_in_map,
@@ -134,6 +135,7 @@ PP_Controller::main_loop(const std::string& state,
   return {speed, 0.0, 0.0, steering_angle, L1_point, L1_distance, idx_nearest_wp_};
 }
 
+// regulated_path_speed 함수는 이석규 담당
 double PP_Controller::regulated_path_speed() const {
   if (lateral_accel_limit==0.) return std::numeric_limits<double>::infinity();
   if (!std::isfinite(lateral_accel_limit) || lateral_accel_limit<0.
@@ -166,6 +168,7 @@ double PP_Controller::regulated_path_speed() const {
   return bound;
 }
 
+// current_profile_speed 함수는 이석규 담당
 double PP_Controller::current_profile_speed() const {
   double best=std::numeric_limits<double>::infinity(), speed=0.0;
   for (std::size_t i=0; i<wp_.size(); ++i) {
@@ -196,6 +199,7 @@ int PP_Controller::nearest_waypoint(const Vec2& position, const std::vector<WpRo
   return best;
 }
 
+// waypoint_at_distance_before_car 함수 (수정: 이석규)
 PP_Controller::Vec2
 PP_Controller::waypoint_at_distance_before_car(double distance,
                                                const std::vector<WpRow>& waypoints,
@@ -223,6 +227,7 @@ PP_Controller::waypoint_at_distance_before_car(double distance,
   return Vec2{waypoints.back()[0],waypoints.back()[1]};
 }
 
+// calc_lateral_error_norm 함수 (수정: 이석규)
 std::pair<double,double> PP_Controller::calc_lateral_error_norm() const {
   // The global Frenet d includes an intentional obstacle-avoidance offset.
   // Project onto the commanded polyline so that only actual tracking error
@@ -311,6 +316,7 @@ double PP_Controller::speed_steer_scaling(double steer, double speed) const {
   return steer * factor;
 }
 
+// trailing_controller 함수 (수정: 이석규)
 double PP_Controller::trailing_controller(double global_speed) {
   // opp_[2]=vs, frenet_[0]=s, [2]=vs
   const double opp_s = (*opp_)[0];
@@ -358,6 +364,7 @@ PP_Controller::calc_L1_point(double lateral_error) {
   return {L1_point, L1_distance};
 }
 
+// calc_steering_angle 함수 (수정: 이석규)
 double PP_Controller::calc_steering_angle(const Vec2& L1_point,
                                           double /*L1_distance*/,
                                           double yaw,

@@ -48,11 +48,14 @@ CIRCLE_OFFS = np.array([0.0, 0.1, 0.2, 0.3])   # front reach 0.30 + 0.163 = 0.46
 CIRCLE_R = math.hypot(0.05, HALF_W)
 
 
+# yaw_of 함수는 이석규 담당
 def yaw_of(q):
     return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
+# LatticePP 클래스는 이석규 담당
 class LatticePP(Node):
+    # __init__ 함수는 이석규 담당
     def __init__(self):
         super().__init__('lattice_pp')
         # dynamic typing: an override like start_delay:=-1 arrives as an int; the values are converted below
@@ -126,6 +129,7 @@ class LatticePP(Node):
         self.create_timer(1.0, self.report, callback_group=MutuallyExclusiveCallbackGroup())
 
     # ---------- data ----------
+    # _load_waypoints 함수는 이석규 담당
     def _load_waypoints(self):
         w = json.load(open(self.wp_file))['global_traj_wpnts_iqp']['wpnts']
         if abs(w[-1]['x_m'] - w[0]['x_m']) < 1e-3 and abs(w[-1]['y_m'] - w[0]['y_m']) < 1e-3:
@@ -145,6 +149,7 @@ class LatticePP(Node):
         self.ds_wp = self.L / len(self.S)
         self.tree = cKDTree(self.X)
 
+    # _map_bounds 함수는 이석규 담당
     def _map_bounds(self, dl0, dr0):
         import os, yaml
         from PIL import Image
@@ -158,6 +163,7 @@ class LatticePP(Node):
             return dl0, dr0
         res = meta['resolution']; ox, oy = meta['origin'][:2]; H, W = img.shape
         occ = img < 128 if not meta.get('negate', 0) else img >= 128
+        # free_dist 함수는 이석규 담당
         def free_dist(x, y, nx, ny):
             d = np.zeros(len(x)); active = np.ones(len(x), bool)
             for step in np.arange(0.0, 4.0, res / 2):
@@ -184,6 +190,7 @@ class LatticePP(Node):
                                f'(waypoint file left {dl0.min():.2f}-{dl0.max():.2f})')
         return dl, dr
 
+    # wall_dist 함수는 이석규 담당
     def wall_dist(self, xy):
         if getattr(self, 'wall_edt', None) is None:
             return np.full(len(xy), 9.0)
@@ -192,6 +199,7 @@ class LatticePP(Node):
         r = np.clip(H - 1 - ((xy[:, 1] - oy) / res).astype(int), 0, H - 1)
         return self.wall_edt[r, c]
 
+    # visible_length 함수는 이석규 담당
     def visible_length(self, path, sensor):
         """Arc length along the path that the lidar can see before a mapped wall occludes it."""
         if getattr(self, 'wall_edt', None) is None or len(path) < 2:
@@ -205,12 +213,14 @@ class LatticePP(Node):
                 return float(arc[j - 1])
         return float(arc[-1]) + 3.0
 
+    # edt_lookup 함수는 이석규 담당
     def edt_lookup(self, xy):
         res, ox, oy, H, W = self.map_meta
         c = np.clip(((xy[:, 0] - ox) / res).astype(int), 0, W - 1)
         r = np.clip(H - 1 - ((xy[:, 1] - oy) / res).astype(int), 0, H - 1)
         return self.sdf[r, c], self.edt_gx[r, c], self.edt_gy[r, c]
 
+    # scan_match 함수는 이석규 담당
     def scan_match(self, pose, rl, al, lx, ly, lyaw):
         """Refine (x, y, yaw) so lidar hits fall on mapped walls (Gauss-Newton on the distance map).
 
@@ -247,6 +257,7 @@ class LatticePP(Node):
             return pose, 0.0          # implausible jump: keep the localisation estimate
         return (x, y, yaw), inl
 
+    # inlier_frac 함수는 이석규 담당
     def inlier_frac(self, pose, rl, al, lx, ly, lyaw):
         x, y, yaw = pose
         rl, al = rl[::4], al[::4]
@@ -255,6 +266,7 @@ class LatticePP(Node):
         d, _, _ = self.edt_lookup(np.stack([x + c * px_l - s * py_l, y + s * px_l + c * py_l], axis=1))
         return float(np.mean(np.abs(d) < 0.1)) if len(d) else 0.0
 
+    # relocalise 함수는 이석규 담당
     def relocalise(self, guess, rl, al, lx, ly, lyaw):
         """Local multi-start search around the guess, then Gauss-Newton from the best start."""
         best, best_f = guess, -1.0
@@ -268,9 +280,11 @@ class LatticePP(Node):
         pose, inl = self.scan_match(best, rl, al, lx, ly, lyaw)
         return pose, inl
 
+    # idx_of_s 함수는 이석규 담당
     def idx_of_s(self, s):
         return (np.round(np.asarray(s) % self.L / self.ds_wp).astype(int)) % len(self.S)
 
+    # frenet 함수는 이석규 담당
     def frenet(self, pts):
         _, i = self.tree.query(pts)
         rel = pts - self.X[i]
@@ -278,6 +292,7 @@ class LatticePP(Node):
         s = (self.S[i] + np.sum(rel * self.T[i], axis=1)) % self.L
         return s, d, i
 
+    # _frame 함수는 이석규 담당
     def _frame(self, s):
         """Raceline point and unit normal at arc length s (linear interpolation between waypoints)."""
         s = np.asarray(s) % self.L
@@ -287,15 +302,18 @@ class LatticePP(Node):
         n = self.N[i0] * (1 - f)[:, None] + self.N[i1] * f[:, None]
         return base, n
 
+    # cart 함수는 이석규 담당
     def cart(self, s, d):
         base, n = self._frame(s)
         return base + n * np.asarray(d)[:, None]
 
+    # _push_pose 함수는 이석규 담당
     def _push_pose(self, stamp, x, y, yaw):
         if not hasattr(self, 'pose_hist'):
             self.pose_hist = deque(maxlen=400)
         self.pose_hist.append((stamp.sec + stamp.nanosec * 1e-9, x, y, yaw))
 
+    # pose_gap 함수는 이석규 담당
     def pose_gap(self, ts):
         """Time from the scan stamp to the nearest pose sample (large -> interpolation unreliable)."""
         h = list(getattr(self, "pose_hist", []))   # copy: callbacks may append concurrently
@@ -307,6 +325,7 @@ class LatticePP(Node):
             return 0.0 if times[j] - times[j - 1] < 0.05 else min(ts - times[j - 1], times[j] - ts)
         return float(np.min(np.abs(times - ts)))
 
+    # pose_at 함수는 이석규 담당
     def pose_at(self, ts):
         """Pose interpolated at a sensor timestamp (scan and pose arrive asynchronously)."""
         h = list(getattr(self, "pose_hist", []))
@@ -331,6 +350,7 @@ class LatticePP(Node):
         dyaw = math.atan2(math.sin(b[3] - a[3]), math.cos(b[3] - a[3]))
         return (a[1] + f * (b[1] - a[1]), a[2] + f * (b[2] - a[2]), a[3] + f * dyaw)
 
+    # pf_cb 함수는 이석규 담당
     def pf_cb(self, m):
         q = m.pose.orientation
         self.pose_meas = (m.pose.position.x, m.pose.position.y, yaw_of(q))
@@ -339,10 +359,12 @@ class LatticePP(Node):
         self._push_pose(m.header.stamp, *self.pose_meas)
         self.pose_frame = m.header.frame_id
 
+    # speed_cb 함수는 이석규 담당
     def speed_cb(self, m):
         self.v = m.twist.twist.linear.x
         self.wz = m.twist.twist.angular.z
 
+    # propagate 함수는 이석규 담당
     def propagate(self, pose, t_from, t_to):
         dt = min(max(t_to - t_from, 0.0), 0.3)
         x, y, yaw = pose
@@ -354,6 +376,7 @@ class LatticePP(Node):
             yaw += wz * dt / n
         return (x, y, yaw)
 
+    # predicted_pose 함수는 이석규 담당
     def predicted_pose(self):
         """Localisation output is ~0.1 s old: integrate odometry (speed, yaw rate) up to now."""
         pm = getattr(self, 'pose_meas', None)
@@ -375,12 +398,14 @@ class LatticePP(Node):
         self.pred_dt = dt
         return (x, y, yaw)
 
+    # scan_cb 함수는 이석규 담당
     def scan_cb(self, m):
         self.scan = m
         if not hasattr(self, 'scan_q'):
             self.scan_q = deque(maxlen=12)
         self.scan_q.append(m)
 
+    # scan_with_pose 함수는 이석규 담당
     def scan_with_pose(self):
         """Newest scan that the localisation has already covered (pose sample at or after its stamp).
         The particle filter stamps each estimate with the scan it fitted, so these scans get an exact pose;
@@ -395,6 +420,7 @@ class LatticePP(Node):
                 return m
         return None
 
+    # track_scan 함수는 이석규 담당
     def track_scan(self, m):
         # localisation tracking on the newest scan, called from every control tick
         if not self.use_scan_match or getattr(self, 'wall_edt', None) is None \
@@ -431,11 +457,13 @@ class LatticePP(Node):
             self.match_fail += 1
         self.match_inl = inl
 
+    # lap_cb 함수는 이석규 담당
     def lap_cb(self, m):
         # obstacles are re-spawned every lap
         self.mem_pts = np.zeros((0, 2)); self.mem_t = np.zeros(0)
 
     # ---------- perception ----------
+    # update_obstacles 함수는 이석규 담당
     def update_obstacles(self, now):
         scan = self.scan_with_pose() if self.sync_scan else self.scan
         if scan is None:
@@ -513,6 +541,7 @@ class LatticePP(Node):
             u = order[u]
             self.mem_pts, self.mem_t = self.mem_pts[u], self.mem_t[u]
 
+    # obstacle_outlines 함수는 이석규 담당
     def obstacle_outlines(self):
         """Cluster remembered hits (0.12 m linkage) and fit one known-size box per cluster."""
         pts = self.mem_pts
@@ -551,6 +580,7 @@ class LatticePP(Node):
                 out.append(o)
         self.obs_pts = np.concatenate(out) if out else np.zeros((0, 2))
 
+    # box_outline 함수는 이석규 담당
     def box_outline(self, pts, sensor):
         """Outline points of the known-size box that explains a visible cluster."""
         side = self.box_side
@@ -588,6 +618,7 @@ class LatticePP(Node):
             out.append(p0 + (p1 - p0) * np.linspace(0, 1, m)[:, None])
         return np.concatenate(out)
 
+    # footprint_free 함수는 이석규 담당
     def footprint_free(self, x, y, th, otree, margin=0.03):
         cx = x + CIRCLE_OFFS * math.cos(th); cy = y + CIRCLE_OFFS * math.sin(th)
         pts = np.stack([cx, cy], axis=1)
@@ -599,6 +630,7 @@ class LatticePP(Node):
                 return False
         return True
 
+    # obs_outside_body 함수는 이석규 담당
     def obs_outside_body(self, x, y, yaw):
         """Obstacle points minus those inside the current body circles: the simulator has not reported a
         collision, so such points are noise or memory smear and would otherwise block every way out."""
@@ -609,6 +641,7 @@ class LatticePP(Node):
             obs = obs[dmin > CIRCLE_R]
         return obs
 
+    # hybrid_astar 함수는 이석규 담당
     def hybrid_astar(self, x, y, yaw):
         """Forward-only Hybrid A* used only to recover when the lattice is stuck (see hafast.py)."""
         obs = self.obs_outside_body(x, y, yaw)
@@ -623,6 +656,7 @@ class LatticePP(Node):
         self._ha_info = info
         return path
 
+    # ha_path_blocked 함수는 이석규 담당
     def ha_path_blocked(self, ha, x, y, yaw):
         """True if the remaining recovery path now touches a newly seen obstacle point (same point set the
         search used, so a path is not dropped the moment it is found)."""
@@ -637,6 +671,7 @@ class LatticePP(Node):
         return bool(np.any(d - CIRCLE_R < 0.0))
 
     # ---------- planning ----------
+    # plan 함수는 이석규 담당
     def plan(self, x, y, yaw, v):
         s0, d0, i0 = self.frenet(np.array([[x, y]]))
         s0, d0, i0 = float(s0[0]), float(d0[0]), int(i0[0])
@@ -776,6 +811,7 @@ class LatticePP(Node):
             path = lg[1]          # brake along the last collision-free plan instead of swerving
         return path, ss, idx, D[k], float(clear[k]), found
 
+    # tick 함수는 이석규 담당
     def tick(self):
         try:
             self._tick()
@@ -784,6 +820,7 @@ class LatticePP(Node):
             msg = AckermannDriveStamped(); msg.drive.speed = 0.0; msg.drive.steering_angle = 0.0
             self.drive_pub.publish(msg)
 
+    # started 함수는 이석규 담당
     def started(self, now):
         if self.start_delay < 0.0:
             return True
@@ -794,6 +831,7 @@ class LatticePP(Node):
             self.get_logger().info(f'race manager is up: starting in {self.start_delay:.0f} s')
         return now - self._rm_seen >= self.start_delay
 
+    # _tick 함수는 이석규 담당
     def _tick(self):
         if self.pose is None:
             return
@@ -947,6 +985,7 @@ class LatticePP(Node):
         self.stats['ticks'] += 1; self.stats['ms'] += (time.perf_counter() - t0) * 1000
         self.stats['max_ms'] = max(self.stats.get('max_ms', 0.0), (time.perf_counter() - t0) * 1000)
 
+    # report 함수는 이석규 담당
     def report(self):
         f = lambda q: 'None' if q is None else '(%.2f,%.2f,%.2f)' % tuple(q[-3:])
         now = self.get_clock().now().nanoseconds * 1e-9
@@ -961,6 +1000,7 @@ class LatticePP(Node):
                                f"mean_ms {self.stats['ms'] / t:.1f} mem {len(self.mem_pts)} v {self.v:.2f}")
 
 
+# main 함수는 이석규 담당
 def main():
     rclpy.init()
     n = LatticePP()

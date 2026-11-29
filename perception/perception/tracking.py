@@ -280,6 +280,7 @@ class StaticDynamic(Node):
         - `/raw_obstacles`: Publishes the obstacles without Kalman Filtering
     """
 
+    # __init__ 함수 (수정: 이석규)
     def __init__(self):
         """
         Initialize the node, subscribe to topics, and create publishers and service proxies.
@@ -613,6 +614,7 @@ class StaticDynamic(Node):
         if self.last_car_s is None:
             self.last_car_s = data.pose.pose.position.x
 
+    # _subscribe_state_snapshot 함수는 이석규 담당
     def _subscribe_state_snapshot(self,message_type,topic,callback):
         return self.create_subscription(message_type,topic,callback,1)
 
@@ -636,6 +638,7 @@ class StaticDynamic(Node):
         self.scan_increment = data.angle_increment
 
     # ------------ Logic Functions ------------
+    # update 함수 (수정: 이석규)
     def update(self):
         """update tracked obstacles, add new obstacles and remove unecessary
         """
@@ -1162,6 +1165,7 @@ class StaticDynamic(Node):
         obstaclearray_temp.obstacles = raw_opponent_array
         self.raw_opponent_pub.publish(obstaclearray_temp)
 
+# main 함수 (수정: 이석규)
 def main():
     rclpy.init()
     tracker = StaticDynamic()

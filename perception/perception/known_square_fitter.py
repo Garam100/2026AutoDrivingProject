@@ -19,7 +19,9 @@ from frenet_conversion.fitted_shapes import TemporalShapeGate,roi_regions,shape_
 from frenet_conversion.shape_rays import confirm_visible_square,confirm_prior_square
 
 
+# KnownSquareFitter 클래스는 이석규 담당
 class KnownSquareFitter(Node):
+    # __init__ 함수는 이석규 담당
     def __init__(self):
         super().__init__('known_square_fitter')
         for name,default,lo,hi in [('known_square_side',.30,.01,1.),('pose_error_bound_m',.005,0.,.02),('fit_rate_hz',10.,1.,20.)]:
@@ -41,9 +43,11 @@ class KnownSquareFitter(Node):
         self._publisher=self.create_publisher(String,'/perception/fitted_static_shapes',QoSProfile(depth=1))
         self._timer=self.create_timer(1./float(self.get_parameter('fit_rate_hz').value),self._tick)
 
+    # _tracks_cb 함수는 이석규 담당
     def _tracks_cb(self,message):
         self._tracks=message
 
+    # _road_cb 함수는 이석규 담당
     def _road_cb(self,message):
         if self._converter is not None or len(message.wpnts)<4:return
         points=message.wpnts
@@ -53,6 +57,7 @@ class KnownSquareFitter(Node):
         self._length=float(points[-1].s_m)
         self._scan_index=cKDTree(np.column_stack([self._converter.waypoints_x,self._converter.waypoints_y]))
 
+    # _project_scan 함수는 이석규 담당
     def _project_scan(self,points):
         """Exact nearest-waypoint seed, without two dense scan-by-map matrices."""
         distances,indices=self._scan_index.query(points,k=2,eps=0.)
@@ -69,10 +74,12 @@ class KnownSquareFitter(Node):
         seed=closest.astype(float)*self._converter.waypoints_distance_m
         return np.array(self._converter.get_frenet_coord(points[:,0],points[:,1],seed))
 
+    # _stamp 함수는 이석규 담당
     @staticmethod
     def _stamp(message):
         return int(message.header.stamp.sec)*10**9+int(message.header.stamp.nanosec)
 
+    # _scan_evidence 함수는 이석규 담당
     def _scan_evidence(self,now_ns):
         for scan in reversed(self._scans):
             if not 0<=now_ns-self._stamp(scan)<=300_000_000 or not scan.header.frame_id:continue
@@ -92,12 +99,15 @@ class KnownSquareFitter(Node):
             return scan,(float(t.x),float(t.y),float(yaw)),points,beams
         return None
 
+    # _invalidate 함수는 이석규 담당
     def _invalidate(self,ident):
         self._gate.invalidate(ident);self._invalidated.add(int(ident))
 
+    # _quarantine 함수는 이석규 담당
     def _quarantine(self,ident,keep_fit_history=False):
         self._gate.quarantine(ident,keep_fit_history=keep_fit_history);self._invalidated.add(int(ident))
 
+    # _tick 함수는 이석규 담당
     def _tick(self):
         started=time.perf_counter();now=self.get_clock().now().nanoseconds
         tracks=self._tracks
@@ -197,6 +207,7 @@ class KnownSquareFitter(Node):
         self._publisher.publish(String(data=json.dumps(packet,allow_nan=False)));self._invalidated.clear()
 
 
+# main 함수는 이석규 담당
 def main(args=None):
     rclpy.init(args=args);node=KnownSquareFitter()
     try:rclpy.spin(node)

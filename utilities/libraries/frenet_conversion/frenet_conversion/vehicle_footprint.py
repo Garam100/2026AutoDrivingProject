@@ -12,6 +12,7 @@ BODY_CORNERS=np.array([[-LENGTH/2,-WIDTH/2],[LENGTH/2,-WIDTH/2],
                        [LENGTH/2,WIDTH/2],[-LENGTH/2,WIDTH/2]])
 
 
+# _body_corners 함수는 이석규 담당
 def _body_corners(vehicle_length,vehicle_width):
     vehicle_length,vehicle_width=float(vehicle_length),float(vehicle_width)
     if not np.isfinite([vehicle_length,vehicle_width]).all() or min(vehicle_length,vehicle_width)<=0:
@@ -20,6 +21,7 @@ def _body_corners(vehicle_length,vehicle_width):
                      [vehicle_length/2,vehicle_width/2],[-vehicle_length/2,vehicle_width/2]])
 
 
+# declare_vehicle_dimensions 함수는 이석규 담당
 def declare_vehicle_dimensions(node):
     """Use explicit startup dimensions; preserve legacy defaults otherwise."""
     from rcl_interfaces.msg import ParameterDescriptor,FloatingPointRange,ParameterType
@@ -35,6 +37,7 @@ def declare_vehicle_dimensions(node):
     return tuple(values)
 
 
+# declare_collision_extensions 함수는 이석규 담당
 def declare_collision_extensions(node):
     """Optional planning envelope; original physical dimensions stay separate."""
     from rcl_interfaces.msg import ParameterDescriptor,FloatingPointRange,ParameterType
@@ -51,6 +54,7 @@ def declare_collision_extensions(node):
     return tuple(values)
 
 
+# FootprintChecker 클래스는 이석규 담당
 class FootprintChecker:
     """Transform all four true body corners, then measure polygon distance.
 
@@ -60,6 +64,7 @@ class FootprintChecker:
     Inspired by
     TEB's PolygonRobotFootprint; this NumPy implementation is independent.
     """
+    # __init__ 함수는 이석규 담당
     def __init__(self, converter, length, vehicle_length=LENGTH,vehicle_width=WIDTH,obstacle_polygons=None,
                  front_extension=0.,side_extension=0.,motion_extent=0.):
         self.converter, self.length = converter, length
@@ -83,6 +88,7 @@ class FootprintChecker:
         self.body_corners[:,0]+=self.body_center_offset
         self._fitted_polygons={int(i):validate_fitted_polygon(p).copy() for i,p in (obstacle_polygons or {}).items()}
 
+    # polygon 함수는 이석규 담당
     def polygon(self, obs):
         if obs.is_static and int(obs.id) in self._fitted_polygons:
             return self._fitted_polygons[int(obs.id)].copy()
@@ -94,6 +100,7 @@ class FootprintChecker:
         xy = self.converter.get_cartesian(s,d).T
         return xy[ConvexHull(xy).vertices]
 
+    # blocked 함수는 이석규 담당
     def blocked(self, xy, psi, obs, clearance=.10):
         xy, psi = np.asarray(xy), np.asarray(psi)
         if (xy.shape != (2,len(psi)) or not np.isfinite(xy).all()
@@ -144,9 +151,11 @@ class FootprintChecker:
         result[near]=~separated | (np.minimum(r_to_o,o_to_r)<threshold)
         return result
 
+    # clear 함수는 이석규 담당
     def clear(self, xy, psi, obstacles, clearance=.10):
         return all(not self.blocked(xy,psi,obs,clearance).any() for obs in obstacles)
 
+    # clear_walls 함수는 이석규 담당
     def clear_walls(self,xy,psi,wpnts,clearance=.03):
         """Exact rectangle/road-border segment distance after broad phase.
 

@@ -44,6 +44,7 @@ class SpeedScaler(Node):
     def global_waypoints_sp_cb(self, data: WpntArray):
         self.glb_wpnts_sp_og = data
 
+    # scale 함수 (수정: 이석규)
     def scale(self, wpnts: WpntArray, limit: float) -> WpntArray:
         # ROS waypoint messages are mutable. A list copy still aliases each
         # point and compounds the factor on every timer tick.

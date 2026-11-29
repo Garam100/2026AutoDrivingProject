@@ -2,7 +2,9 @@
 import itertools
 
 
+# CorridorCandidate 클래스는 이석규 담당
 class CorridorCandidate(tuple):
+    # __new__ 함수는 이석규 담당
     def __new__(cls,side,ds,ss,indices,apex,topology=None,observation_end=None):
         value=tuple.__new__(cls,(side,ds,ss,indices,apex))
         value.topology=dict(topology or {})
@@ -10,6 +12,7 @@ class CorridorCandidate(tuple):
         return value
 
 
+# passing_side 함수는 이석규 담당
 def passing_side(topology,boxes,cur_s,cur_d,length,body_radius):
     wrap=lambda s:(s+length/2)%length-length/2
     future=[o for o in boxes if o.id in topology and wrap(o.s_end-cur_s)>=-body_radius-.13]
@@ -19,11 +22,13 @@ def passing_side(topology,boxes,cur_s,cur_d,length,body_radius):
     return 'left' if cur_d>0. else 'right'
 
 
+# passing_patterns 함수는 이석규 담당
 def passing_patterns(boxes,cur_s,cur_d,length):
     if not 1<=len(boxes)<=4 or len({o.id for o in boxes})!=len(boxes):return []
     wrap=lambda s:(s+length/2)%length-length/2
     boxes=sorted(boxes,key=lambda o:wrap(o.s_center-cur_s))
     patterns=[{o.id:left for o,left in zip(boxes,values)} for values in itertools.product([False,True],repeat=len(boxes))]
+    # cost 함수는 이석규 담당
     def cost(pattern):
         future=[o for o in boxes if wrap(o.s_end-cur_s)>=-.45]
         values=[o.d_left+.24 if pattern[o.id] else o.d_right-.24 for o in future]

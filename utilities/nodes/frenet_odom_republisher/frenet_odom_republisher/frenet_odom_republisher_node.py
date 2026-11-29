@@ -11,6 +11,7 @@ from tf_transformations import euler_from_quaternion
 
 
 class FrenetOdomRepublisher(Node):
+    # __init__ 함수 (수정: 이석규)
     def __init__(self):
         super().__init__('frenet_odom_republisher')
 
@@ -132,6 +133,7 @@ class FrenetOdomRepublisher(Node):
         self.frenet_pose_pub.publish(fr_pose)
 
 
+# main 함수 (수정: 이석규)
 def main(args=None):
     rclpy.init(args=args)
     node = FrenetOdomRepublisher()

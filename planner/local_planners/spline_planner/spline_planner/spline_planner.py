@@ -47,6 +47,7 @@ class ObstacleSpliner(Node):
         - `/planner/avoidance/latency`: Publishes the latency of the spliner node. (only if measuring is enabled)
     """
 
+    # __init__ 함수 (수정: 이석규)
     def __init__(self):
         super().__init__('spliner_node')
         self.vehicle_length,self.vehicle_width=declare_vehicle_dimensions(self)
@@ -186,6 +187,7 @@ class ObstacleSpliner(Node):
             params.append(param)
         return params
 
+    # dyn_param_cb 함수 (수정: 이석규)
     def dyn_param_cb(self, params: List[Parameter]):
         """
         Notices the change in the parameters and alters the spline params accordingly
@@ -291,6 +293,7 @@ class ObstacleSpliner(Node):
         # Callback function for obstacle data
         self.obs = msg
 
+    # state_cb 함수 (수정: 이석규)
     def state_cb(self, msg: Odometry):
         # A busy planning cycle must not replay a backlog of old poses.
         self._state_stamp_ns=msg.header.stamp.sec*1000000000+msg.header.stamp.nanosec
@@ -345,6 +348,7 @@ class ObstacleSpliner(Node):
         return FrenetConverter(np.array(waypoints_x), np.array(waypoints_y), np.array(waypoints_psi))
 
     #################### UTILS FUNCTIONS####################
+    # _scan_disk_is_free 함수는 이석규 담당
     @staticmethod
     def _scan_disk_is_free(scan, sensor_pose, center, radius=.25, margin=.10):
         """Require finite returns beyond the complete cached uncertainty disk.
@@ -376,6 +380,7 @@ class ObstacleSpliner(Node):
                     and np.all(values >= scan.range_min) and np.all(values <= scan.range_max)
                     and np.all(values > distance + radius + margin))
 
+    # _validated_scan_evidence 함수는 이석규 담당
     def _validated_scan_evidence(self):
         """Use the transform at the scan stamp, never an unmatched latest pose."""
         now = self.get_clock().now().nanoseconds
@@ -397,6 +402,7 @@ class ObstacleSpliner(Node):
             return scan, (p.x, p.y, yaw), age
         return None
 
+    # _prune_free_cache 함수는 이석규 담당
     def _prune_free_cache(self, cluster, visible, evidence):
         """Clear only absent static detections contradicted by 3 fresh scans."""
         if not cluster or abs(self.cur_d) >= .2 or evidence is None:
@@ -515,6 +521,7 @@ class ObstacleSpliner(Node):
 
         return obs
 
+    # _physical_side_committed 함수는 이석규 담당
     def _physical_side_committed(self, cluster):
         """Hold the current side within the complete approach support.
 
@@ -528,6 +535,7 @@ class ObstacleSpliner(Node):
         return any((o.s_start-self.cur_s+self.gb_max_s/2)%self.gb_max_s-self.gb_max_s/2 <= support
                    for o in self._maneuver_boxes(cluster))
 
+    # _topology_has_geometry 함수는 이석규 담당
     def _topology_has_geometry(self,topology,cluster):
         if not cluster:return False
         wrap=lambda s:(s+self.gb_max_s/2)%self.gb_max_s-self.gb_max_s/2
@@ -535,6 +543,7 @@ class ObstacleSpliner(Node):
                   if wrap(o.s_end-self.cur_s)>=-self._body_radius()-.13]
         return all(o.id in topology and o.id in getattr(self,'_active_shape_polygons',{}) for o in relevant)
 
+    # _fitted_side_change_support 함수는 이석규 담당
     def _fitted_side_change_support(self,topology,cluster):
         # Side commitment is a conservative heuristic for unresolved geometry.
         # Complete fresh fitted geometry permits an opposite-side search,
@@ -545,6 +554,7 @@ class ObstacleSpliner(Node):
         return (bool(relevant) and all(o.id in getattr(self,'_active_shape_polygons',{}) for o in relevant)
                 and (not topology or self._topology_has_geometry(topology,cluster)))
 
+    # _check_ot_side_possible 함수 (수정: 이석규)
     def _check_ot_side_possible(self, more_space, cluster=None, connected=False,topology=None) -> bool:
         # TODO make rosparam for cur_d threshold
         physical_side='left' if self.cur_d>0. else 'right'
@@ -591,6 +601,7 @@ class ObstacleSpliner(Node):
                 return "right", candidate_d_apex_right
 
     #################### MAIN FUNCTIONS####################
+    # spliner_loop 함수 (수정: 이석규)
     def spliner_loop(self):
         # Main loop for the spliner node
         if self.measuring:
@@ -615,6 +626,7 @@ class ObstacleSpliner(Node):
         self.evasion_pub.publish(wpnts)
         self.mrks_pub.publish(mrks)
 
+    # _make_footprint_checker 함수는 이석규 담당
     def _make_footprint_checker(self):
         # The checker is an immutable snapshot of fixed body dimensions and
         # the current polygon dict, which is only ever replaced, never edited.
@@ -628,15 +640,18 @@ class ObstacleSpliner(Node):
         self._footprint_checker_cache=(polygons,self.converter,self.gb_max_s,checker)
         return checker
 
+    # _build_footprint_checker 함수는 이석규 담당
     def _build_footprint_checker(self,polygons):
         return FootprintChecker(self.converter,self.gb_max_s,
             vehicle_length=getattr(self,'vehicle_length',.58),vehicle_width=getattr(self,'vehicle_width',.31),
             front_extension=getattr(self,'collision_front_extension_m',0.),side_extension=getattr(self,'collision_side_extension_m',0.),motion_extent=getattr(self,'collision_motion_extent_m',0.),
             obstacle_polygons=polygons)
 
+    # _fitted_shapes_cb 함수는 이석규 담당
     def _fitted_shapes_cb(self,message):
         self._shape_cache.update(message.data,self.get_clock().now().nanoseconds)
 
+    # _apply_shape_snapshot 함수는 이석규 담당
     def _apply_shape_snapshot(self,obstacles):
         from copy import deepcopy
         self._active_shape_polygons={}
@@ -652,6 +667,7 @@ class ObstacleSpliner(Node):
         self._active_cluster=combined[len(obstacles.obstacles):]
         return message
 
+    # _remember_raw_encounter 함수는 이석규 담당
     def _remember_raw_encounter(self,cluster):
         from copy import deepcopy
         if not getattr(self,'use_fitted_shapes',False):return
@@ -659,6 +675,7 @@ class ObstacleSpliner(Node):
         fitted=getattr(self,'_active_shape_polygons',{})
         self._raw_encounter_cluster=[deepcopy(raw.get(int(o.id),o) if int(o.id) in fitted else o) for o in cluster]
 
+    # _body_radius 함수는 이석규 담당
     def _body_radius(self):
         # Depends only on the fixed startup body dimensions and extensions.
         cached=getattr(self,'_body_radius_cache',None)
@@ -667,6 +684,7 @@ class ObstacleSpliner(Node):
             cached=self._body_radius_cache=float(np.max(np.linalg.norm(c.wall_body_corners,axis=1)))
         return cached
 
+    # _fitted_kinematic_check 함수는 이석규 담당
     def _fitted_kinematic_check(self,xy,force=False):
         if not getattr(self,'use_fitted_shapes',False) or (not force and not getattr(self,'_active_shape_polygons',{})):return True
         if xy.ndim!=2 or xy.shape[0]!=2 or xy.shape[1]<3 or not np.isfinite(xy).all():return False
@@ -675,6 +693,7 @@ class ObstacleSpliner(Node):
         limit=getattr(self,'fitted_path_curvature_limit',math.tan(.4189)/(.15875+.17145))
         return bool(np.isfinite(limit) and limit>0 and np.isfinite(curvature).all() and max(abs(curvature))<=limit)
 
+    # _maneuver_boxes 함수는 이석규 담당
     def _maneuver_boxes(self,boxes):
         """Use the same reference-blocking support for admission and release."""
         clearance=self._body_radius()+.10
@@ -682,6 +701,7 @@ class ObstacleSpliner(Node):
                   if o.d_right<clearance and o.d_left>-clearance]
         return blocking or boxes
 
+    # _anticipated_static_boxes 함수는 이석규 담당
     def _anticipated_static_boxes(self, measured):
         """Plan for known square size without altering retained measurements.
 
@@ -709,6 +729,7 @@ class ObstacleSpliner(Node):
             obs.s_end=(obs.s_center+half_s)%self.gb_max_s
         return result
 
+    # do_spline 함수 (수정: 이석규)
     def do_spline(self, obstacles: ObstacleArray, gb_wpnts: List[Any]) -> Tuple[OTWpntArray, MarkerArray]:
         """Keep a stable corridor until all nearby obstacles have been passed.
 
@@ -878,6 +899,7 @@ class ObstacleSpliner(Node):
             profiles.append((shape, ss, indices, lower, upper, masks))
 
         rejected = {'wall': 0, 'obstacle': 0, 'side': 0, 'continuity': 0}
+        # evaluate 함수는 이석규 담당
         def evaluate(side, apex):
             physical_side='left' if self.cur_d>0. else 'right'
             if abs(self.cur_d) > 0.5 and side != physical_side:
@@ -1071,6 +1093,7 @@ class ObstacleSpliner(Node):
         self._corridor_diagnostic(visible, cluster, rejected, candidates, fallback, started)
         return wpnts, mrks
 
+    # _reference_with_uncovered_stop 함수는 이석규 담당
     def _reference_with_uncovered_stop(self,reference,ss,tracked,xy,psi):
         """Keep a braking boundary before an uncovered next static blocker.
 
@@ -1120,6 +1143,7 @@ class ObstacleSpliner(Node):
             self._preview_stop_cycles=getattr(self,'_preview_stop_cycles',0)+1
         return result
 
+    # _initial_corridor_key 함수는 이석규 담당
     def _initial_corridor_key(self,candidate):
         """Prefer tracking room before acquiring a side, then shorter offset.
 
@@ -1142,6 +1166,7 @@ class ObstacleSpliner(Node):
         reserve=float(np.min(np.minimum(ds[future]-low[future],high[future]-ds[future])))
         return (-min(max(reserve,0.),target),abs(apex))
 
+    # _observation_refresh_due 함수는 이석규 담당
     def _observation_refresh_due(self,cluster):
         """Try a new reference after >=15mm outward growth, at most2Hz.
 
@@ -1164,6 +1189,7 @@ class ObstacleSpliner(Node):
         self._last_reference_refresh_time=now
         return True
 
+    # _revalidated_previous_corridor 함수는 이석규 담당
     def _revalidated_previous_corridor(self,cluster):
         """Keep a safe tracking target instead of anchoring away its error.
 
@@ -1218,6 +1244,7 @@ class ObstacleSpliner(Node):
         side=passing_side(topology,cluster,self.cur_s,self.cur_d,self.gb_max_s,self._body_radius()) if topology else self.last_ot_side
         return [CorridorCandidate(side,ds.copy(),ss.copy(),indices,float(ds[np.argmax(np.abs(ds))]),topology)]
 
+    # _oriented_wall_band 함수는 이석규 담당
     def _oriented_wall_band(self,ss,ds,psi,corner_data=None):
         """Linearized corner bounds plus original25cm center reserve.
 
@@ -1242,12 +1269,14 @@ class ObstacleSpliner(Node):
         right=np.minimum.reduce([right[ci],right[(ci-1)%count],right[(ci+1)%count]])
         return np.maximum(low,np.max(-right+.03-shift,axis=0)),np.minimum(high,np.min(left-.03-shift,axis=0))
 
+    # _observation_braking_distance 함수는 이석규 담당
     def _observation_braking_distance(self):
         brake=float(getattr(self,'avoidance_braking_accel',2.))
         speed=float(np.hypot(self.cur_vs,getattr(self,'cur_vd',0.)))
         if not np.isfinite([brake,speed]).all() or brake<=0:return None
         return speed*speed/(2*brake)+.15*speed+.05
 
+    # _observation_prefix_is_brakeable 함수는 이석규 담당
     def _observation_prefix_is_brakeable(self,xy):
         required=self._observation_braking_distance()
         values=np.asarray(xy,dtype=float)
@@ -1255,6 +1284,7 @@ class ObstacleSpliner(Node):
         arc=float(np.linalg.norm(np.diff(values,axis=1),axis=0).sum())
         return arc>=required
 
+    # _observation_progress_corridor 함수는 이석규 담당
     def _observation_progress_corridor(self,profile,cluster,clearance):
         """Recede only to a fully checked stopping point before an unseen box.
 
@@ -1276,6 +1306,7 @@ class ObstacleSpliner(Node):
         if required is None or not np.isfinite(stop) or stop<max(.15,required):return []
         return self._bounded_variable_corridor(profile,cluster,clearance,allow_mixed=False,observation_end=stop)
 
+    # _bounded_variable_corridor 함수는 이석규 담당
     def _bounded_variable_corridor(self, profile, cluster, clearance, guesses=None, refinement=0,topology=None,allow_mixed=True,observation_end=None):
         """Minimum-derivative path inside a full-body obstacle-free band.
 
@@ -1500,6 +1531,7 @@ class ObstacleSpliner(Node):
             candidates=self._search_fitted_topologies(profile,cluster,clearance,delta)
         return candidates
 
+    # _search_fitted_topologies 함수는 이석규 담당
     def _search_fitted_topologies(self,profile,cluster,clearance,delta):
         wrap=lambda s:(s+self.gb_max_s/2)%self.gb_max_s-self.gb_max_s/2
         # Match the reuse support rule: a fully passed raw history box
@@ -1534,6 +1566,7 @@ class ObstacleSpliner(Node):
         self._variable_solver_events=events[-60:]
         return []
 
+    # _forward_wall_regulated_reference 함수는 이석규 담당
     def _forward_wall_regulated_reference(self,reference,ds,lower,upper,ss,max_speed):
         """Regulate the same future body poses that path admission validates.
 
@@ -1558,6 +1591,7 @@ class ObstacleSpliner(Node):
         result[future]=self._wall_regulated_reference(reference[future],ds[future],lower[future],upper[future],max_speed)
         return result
 
+    # _wall_regulated_reference 함수는 이석규 담당
     @staticmethod
     def _wall_regulated_reference(reference,ds,lower,upper,max_speed):
         """RPP proximity regulation using reserve beyond the hard wall band.
@@ -1577,6 +1611,7 @@ class ObstacleSpliner(Node):
         limit=minimum+(max_speed-minimum)*np.clip(reserve/.20,0.,1.)
         return np.minimum(reference,limit)
 
+    # _regulated_speed_profile 함수는 이석규 담당
     @staticmethod
     def _regulated_speed_profile(xy, reference, max_speed=1.0, lateral_accel=1.5, braking_accel=2.0):
         """RPP-inspired curve regulation plus a backward braking envelope.
@@ -1608,6 +1643,7 @@ class ObstacleSpliner(Node):
             speeds[i] = min(speeds[i], math.sqrt(speeds[i+1]**2 + 2 * braking_accel * distances[i]))
         return speeds, curvature
 
+    # _feasible_apex_samples 함수는 이석규 담당
     @staticmethod
     def _feasible_apex_samples(profiles, clearance):
         """Find midpoint targets inside free intervals of d(s)=apex*shape(s)."""
@@ -1647,8 +1683,10 @@ class ObstacleSpliner(Node):
             samples.update((left + right) / 2 for left, right in intervals)
         return sorted(samples, key=abs)
 
+    # _corridor_diagnostic 함수는 이석규 담당
     def _corridor_diagnostic(self, visible, cluster, rejected, candidates, fallback, started):
         """Keep cache and rejection evidence, which earlier stop captures lacked."""
+        # boxes 함수는 이석규 담당
         def boxes(obstacles):
             return [{'id': int(o.id), 's': float(o.s_center), 'is_static': bool(o.is_static),
                      'start': float(o.s_start), 'end': float(o.s_end),
@@ -1686,6 +1724,7 @@ class ObstacleSpliner(Node):
             publisher.publish(String(data=json.dumps(self.last_diagnostic)))
             self._last_diagnostic_time = now
 
+    # _obs_filtering 함수 (수정: 이석규)
     def _obs_filtering(self, obstacles: ObstacleArray) -> List[Obstacle]:
         """Include boxes that may intersect a corridor, not only d=0 boxes."""
         from copy import deepcopy

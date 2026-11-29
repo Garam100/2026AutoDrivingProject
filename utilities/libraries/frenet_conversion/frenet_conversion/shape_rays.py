@@ -3,6 +3,7 @@ import math
 import numpy as np
 
 
+# confirmation_padding 함수는 이석규 담당
 def confirmation_padding(proof):
     """Validate proof metadata and bound angular/range quantization."""
     try:
@@ -16,10 +17,12 @@ def confirmation_padding(proof):
     except (ValueError,TypeError,KeyError,OverflowError):return None
 
 
+# confirm_visible_square 함수는 이석규 담당
 def confirm_visible_square(corners,sensor,ranges,angle_min,angle_increment,range_min,range_max,roi_beams):
     return _confirm_square(corners,sensor,ranges,angle_min,angle_increment,range_min,range_max,roi_beams,False)
 
 
+# prior_confirmation_padding 함수는 이석규 담당
 def prior_confirmation_padding(proof):
     if (not isinstance(proof,dict) or proof.get('method')!='visible_prior_square_rays_v1'
             or type(proof.get('fov_clipped')) is not bool):return None
@@ -27,6 +30,7 @@ def prior_confirmation_padding(proof):
     return confirmation_padding(original)
 
 
+# confirm_prior_square 함수는 이석규 담당
 def confirm_prior_square(corners,sensor,ranges,angle_min,angle_increment,range_min,range_max,roi_beams):
     """Confirm observable rays of an EXISTING static certificate, including FOV edges.
 
@@ -36,6 +40,7 @@ def confirm_prior_square(corners,sensor,ranges,angle_min,angle_increment,range_m
     return _confirm_square(corners,sensor,ranges,angle_min,angle_increment,range_min,range_max,roi_beams,True)
 
 
+# _confirm_square 함수는 이석규 담당
 def _confirm_square(corners,sensor,ranges,angle_min,angle_increment,range_min,range_max,roi_beams,allow_clipped):
     polygon=np.asarray(corners,dtype=float);origin=np.asarray(sensor,dtype=float);ranges=np.asarray(ranges,dtype=float)
     if (polygon.shape!=(4,2) or origin.shape!=(3,) or ranges.ndim!=1 or not 8<=len(ranges)<=4096
