@@ -58,7 +58,7 @@ class LatticePP(Node):
         # dynamic typing: an override like start_delay:=-1 arrives as an int; the values are converted below
         p = lambda name, default: self.declare_parameter(name, default, ParameterDescriptor(dynamic_typing=True))
         self.wp_file = p('waypoints_file', '').value
-        self.speed_scale = float(p('speed_scale', 0.9).value)
+        self.speed_scale = float(p('speed_scale', 0.95).value)
         self.obs_margin = float(p('obs_margin', 0.025).value)
         self.box_side = float(p('box_side', 0.30).value)
         self.use_tf_scan = bool(p('use_tf_scan', False).value)
@@ -100,6 +100,7 @@ class LatticePP(Node):
         self.w_dev = float(p('w_dev', 2.0).value)
         self.w_cons = float(p('w_cons', 0.5).value)
         self.w_clear = float(p('w_clear', 0.6).value)
+        self.w_pc = float(p('w_pc', 2.0).value)
         self.trace_file = str(p('trace_file', '').value)   # '' = off
         # start gate: hold still until the race manager runs (its lap counter has a publisher), then
         # start_delay more seconds for the first obstacle layout (candidate generation takes ~8 s).
@@ -277,12 +278,17 @@ class LatticePP(Node):
         s = (self.S[i] + np.sum(rel * self.T[i], axis=1)) % self.L
         return s, d, i
 
-    def cart(self, s, d):
+    def _frame(self, s):
+        """Raceline point and unit normal at arc length s (linear interpolation between waypoints)."""
         s = np.asarray(s) % self.L
         i0 = np.floor(s / self.ds_wp).astype(int) % len(self.S); i1 = (i0 + 1) % len(self.S)
         f = (s - i0 * self.ds_wp) / self.ds_wp
         base = self.X[i0] * (1 - f)[:, None] + self.X[i1] * f[:, None]
         n = self.N[i0] * (1 - f)[:, None] + self.N[i1] * f[:, None]
+        return base, n
+
+    def cart(self, s, d):
+        base, n = self._frame(s)
         return base + n * np.asarray(d)[:, None]
 
     def _push_pose(self, stamp, x, y, yaw):
@@ -681,13 +687,15 @@ class LatticePP(Node):
         D = np.concatenate(cand_d); TG = np.concatenate(cand_t); LT = np.concatenate(cand_L)
         # track bounds (start is allowed to be outside: only require not getting worse)
         # footprint vs mapped walls (distance transform), with the same non-worsening start rule
-        xy_all = self.cart(np.tile(s0 + ss, len(D)), D.ravel()).reshape(len(D), n, 2)
+        base, nrm = self._frame(s0 + ss)     # every candidate uses the same s samples
+        xy_all = base[None, :, :] + nrm[None, :, :] * D[:, :, None]
         hd_all = np.arctan2(np.gradient(xy_all[:, :, 1], axis=1), np.gradient(xy_all[:, :, 0], axis=1))
         cen_all = np.stack([xy_all[:, :, None, 0] + CIRCLE_OFFS[None, None, :] * np.cos(hd_all)[:, :, None],
                             xy_all[:, :, None, 1] + CIRCLE_OFFS[None, None, :] * np.sin(hd_all)[:, :, None]], axis=-1)
         WD = self.wall_dist(cen_all.reshape(-1, 2)).reshape(len(D), n, len(CIRCLE_OFFS)).min(axis=2) - CIRCLE_R
         # kinematic feasibility: max steering 0.419 rad on a 0.33 m wheelbase -> |kappa| <= 1.35 1/m
-        kap_all = np.abs(np.gradient(np.unwrap(hd_all, axis=1), axis=1)) / max(ss[1] - ss[0], 1e-3)
+        step_all = np.hypot(np.gradient(xy_all[:, :, 0], axis=1), np.gradient(xy_all[:, :, 1], axis=1))
+        kap_all = np.abs(np.gradient(np.unwrap(hd_all, axis=1), axis=1)) / np.maximum(step_all, 1e-3)
         # friction: a path driven at the current speed must stay below a_plan lateral acceleration
         kappa_lim = min(kappa_max, self.a_plan / max(v, 0.5) ** 2)
         kin_ok = kap_all[:, 1:].max(axis=1) <= kappa_lim
@@ -721,6 +729,12 @@ class LatticePP(Node):
         cost = (self.w_dev * np.abs(D).mean(axis=1) + self.w_cons * np.abs(TG - self.prev_target)
                 + self.w_clear / (np.minimum(clear, 1.0) + 0.05)
                 + self.w_clear / (np.minimum(WD.min(axis=1), 1.0) + 0.05) + 0.05 * curv + 0.3 / LT)
+        pp = getattr(self, 'prev_plan', None)
+        if self.w_pc > 0.0 and pp is not None and time.monotonic() - pp[0] < 0.3:
+            rel = (s0 + ss - pp[1]) % self.L
+            sh = rel <= pp[2][-1]
+            if sh.sum() >= 3:
+                cost = cost + self.w_pc * np.abs(D[:, sh] - np.interp(rel[sh], pp[2], pp[3])[None, :]).mean(axis=1)
         self.diag = dict(s0=round(s0, 2), d0=round(d0, 2), n=len(D), bound_ok=int(bound_ok.sum()),
                          best_clear=round(float(np.max(np.where(bound_ok, clear, -9))), 3), mem=len(self.mem_pts))
         self.plan_vcap = 99.0
@@ -754,6 +768,7 @@ class LatticePP(Node):
             found = False
             self.fallback_clear = float(both[k])
         self.prev_target = float(TG[k])
+        self.prev_plan = (time.monotonic(), s0, ss, D[k].copy())
         self.tight_k = float(self.tight[k])
         path = self.cart(s0 + ss, D[k])
         lg = getattr(self, 'last_good', None)
@@ -839,7 +854,7 @@ class LatticePP(Node):
         idx = self.frenet(path)[2]          # raceline index of every point of the path actually followed
         dxy = np.diff(path, axis=0)
         hd = np.unwrap(np.arctan2(dxy[:, 1], dxy[:, 0]))
-        kap = np.abs(np.gradient(hd) / 0.2)
+        kap = np.abs(np.gradient(hd)) / np.maximum(np.hypot(dxy[:, 0], dxy[:, 1]), 1e-3)
         vlim = np.minimum(self.VX[idx[:-1]] * self.speed_scale, np.sqrt(self.a_lat / np.maximum(kap, 1e-3)))
         vlim = np.append(vlim, vlim[-1])
         # backward braking pass
