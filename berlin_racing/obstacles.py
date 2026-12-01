@@ -12,8 +12,9 @@ from .topics import FOOTPRINT_TOPIC, OBSTACLE_TOPIC
 
 class ObstacleInput:
     # __init__ 함수는 Kimwoo666 담당
-    def __init__(self, node, course, team_obstacles):
+    def __init__(self, node, course, team_obstacles, updated=None):
         self.course = course
+        self.updated = updated
         self.centers = self.footprints = np.empty((0, 3))
         self.received = -math.inf
         if team_obstacles:
@@ -36,6 +37,8 @@ class ObstacleInput:
         self.footprints = footprints
         self.centers = footprints[np.asarray(is_center, dtype=bool)]
         self.received = time.monotonic()
+        if self.updated is not None:
+            self.updated(self.centers)
 
     # read_standard 함수는 Kimwoo666 담당
     def read_standard(self, message):
@@ -50,6 +53,8 @@ class ObstacleInput:
                 obstacles.append((*self.course.position(s, d), radius))
         self.centers = self.footprints = np.asarray(obstacles, dtype=float).reshape(-1, 3)
         self.received = time.monotonic()
+        if self.updated is not None:
+            self.updated(self.centers)
 
     # current 함수는 Kimwoo666 담당
     def current(self, now):

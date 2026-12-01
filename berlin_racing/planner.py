@@ -23,11 +23,11 @@ HORIZON = 49
 
 # recovery_clearance 함수는 Kimwoo666 담당
 @njit(cache=True)
-def recovery_clearance(x, y, yaw, walls, occupied, origin, resolution, half_length, half_width):
+def recovery_clearance(x, y, yaw, walls, occupied, origin, resolution, half_length, half_width, nose):
     """Check the rectangular footprint for a low-speed forward manoeuvre."""
     c, s = math.cos(yaw), math.sin(yaw)
     room = np.inf
-    for front in (-half_length, -.5*half_length, 0., .5*half_length, half_length):
+    for front in (-half_length, -.5*half_length, 0., .5*half_length, half_length, nose):
         for side in (-half_width, 0., half_width):
             gx = (x + c*front - s*side - origin[0])/resolution-.5
             gy = (y + s*front + c*side - origin[1])/resolution-.5
@@ -42,16 +42,33 @@ def recovery_clearance(x, y, yaw, walls, occupied, origin, resolution, half_leng
         dx, dy = ox-x, oy-y
         if dx*dx+dy*dy > 2.:
             continue
-        a, b = abs(c*dx+s*dy)-half_length, abs(-s*dx+c*dy)-half_width
+        forward = c*dx+s*dy
+        a, b = max(forward-nose, -half_length-forward), abs(-s*dx+c*dy)-half_width
         gap = math.hypot(max(a,0.), max(b,0.)) + min(max(a,b),0.) - radius
         room = min(room, gap)
     return room
 
 
+# clearance_profile 함수는 Kimwoo666 담당
+@njit(cache=True)
+def clearance_profile(path, heading, limits, course_field, occupied, origin, resolution,
+                      half_length, half_width, nose, crawl, maximum):
+    # Keep the crawl speed at the tightest footprint. Let the car build speed
+    # in wider parts and start braking early enough for the next constriction.
+    for i in range(len(path)-1, -1, -1):
+        room = recovery_clearance(path[i,0], path[i,1], heading[i], course_field, occupied,
+                                  origin, resolution, half_length, half_width, nose)
+        local = min(maximum, crawl + 8.*max(room-.06, 0.))
+        if i+1 < len(path):
+            step = math.hypot(path[i+1,0]-path[i,0], path[i+1,1]-path[i,1])
+            local = min(local, math.sqrt(limits[i+1]**2 + 6.*step))
+        limits[i] = min(limits[i], local)
+
+
 # forward_recovery 함수는 Kimwoo666 담당
 @njit(cache=True)
 def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resolution,
-                     half_length, half_width, max_curve):
+                     half_length, half_width, nose, max_curve):
     """Search a short forward-only path starting at the estimated vehicle pose."""
     width, depth, step = 20, 24, .10
     bends = (-max_curve, -.5*max_curve, 0., .5*max_curve, max_curve)
@@ -63,7 +80,7 @@ def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resoluti
     best_depth = 0
     best_slot = 0
     initial = recovery_clearance(xy[0],xy[1],yaw,walls,occupied,origin,resolution,
-                                 half_length, half_width)
+                                 half_length, half_width, nose)
     if initial < .008:
         return np.empty((0,3))
     # When starting tight, only leave along a swept path that preserves
@@ -83,10 +100,10 @@ def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resoluti
                 hx = x + .5*step*math.cos(angle+.25*turn)
                 hy = y + .5*step*math.sin(angle+.25*turn)
                 first = recovery_clearance(hx,hy,angle+.5*turn,walls,occupied,
-                                           origin,resolution,half_length,half_width)
+                                           origin,resolution,half_length,half_width,nose)
                 nx, ny, end = x+step*math.cos(angle+.5*turn), y+step*math.sin(angle+.5*turn), angle+turn
                 room = recovery_clearance(nx,ny,end,walls,occupied,origin,resolution,
-                                          half_length,half_width)
+                                          half_length,half_width,nose)
                 if min(first,room) < minimum:
                     continue
                 station = np.argmin((center[:,0]-nx)**2+(center[:,1]-ny)**2)
@@ -317,15 +334,54 @@ def path_seconds(distances,speed,initial_speed):
     return elapsed
 
 
+def obstacle_speed_limit(distance, curvature):
+    gentle_bend = 1./(1.+5.*np.abs(curvature))
+    return 3.82+.54*gentle_bend+5.*np.maximum(distance-.45,0.)
+
+
+def urgent_obstacle(centers, covered, route, xy, speed):
+    if len(centers) == 0 or route is None or speed <= 1.:
+        return None
+    if len(covered):
+        distances = np.linalg.norm(centers[:,None,:2]-covered[None,:,:],axis=2)
+        centers = centers[np.min(distances,axis=1)>.32]
+        if not len(centers):
+            return None
+    _, _, path, heading, curvature, limits = route
+    closest = int(np.argmin(np.sum((path-xy)**2,axis=1)))
+    points = path[closest:]
+    if len(points)<2:
+        return None
+    arc = np.r_[0.,np.cumsum(np.linalg.norm(np.diff(points,axis=0),axis=1))]
+    tangent = np.array([math.cos(heading[closest]),math.sin(heading[closest])])
+    for obj in centers:
+        if np.dot(obj[:2]-points[0],tangent) <= 0.:
+            continue
+        separation = np.linalg.norm(points-obj[:2],axis=1)
+        k = int(np.argmin(separation))
+        cap = float(obstacle_speed_limit(separation[k],curvature[closest+k]))
+        # Use the comfortable 3 m/s² deceleration also used for a tight passage.
+        braking_distance = .10*speed+max(0.,speed*speed-cap*cap)/6.
+        if cap < limits[closest+k] and cap < speed and arc[k] <= braking_distance:
+            return float(arc[k]),cap
+    return None
+
+
 class LocalPlanner(MotionNode):
     # __init__ 함수는 Kimwoo666 담당
     def __init__(self, course, team_obstacles=False):
         super().__init__('berlin_local_planner', course)
-        self.obstacle_input = ObstacleInput(self, course, team_obstacles)
+        self.obstacle_input = ObstacleInput(self, course, team_obstacles, self.new_obstacles)
+        self.planned_centers = np.empty((0,2))
+        self.event_replans = 0
+        self.event_examples = []
         self.route = None
         self.last_plan = self.last_scan = 0.
         self.last_valid_plan = -math.inf
         self.plan_failures = self.verified_route_holds = self.short_paths = 0
+        self.early_narrow_paths = 0
+        self.pending_narrow_brakes = 0
+        self.passage_probes = []
         self.recovery_plans = 0
         self.recovering = False
         self.smooth_offset_paths = self.faster_path_updates = self.wider_turn_updates = 0
@@ -338,9 +394,30 @@ class LocalPlanner(MotionNode):
         self.last_scan = time.monotonic()
 
     # tick 함수는 Kimwoo666 담당
-    def tick(self):
+    def new_obstacles(self, centers):
         now = time.monotonic()
-        if self.pose is None or now-self.last_scan >= .26 or now-self.last_plan < .085:
+        if self.pose is None or self.route is None or now-self.last_plan >= .085:
+            return
+        xy, _, speed, _, _, received = self.predict_pose(now,time.time()+.018)
+        if now-received >= .22 or now-self.last_scan >= .26:
+            return
+        trigger = urgent_obstacle(centers,self.planned_centers,self.route,xy,speed)
+        if trigger is None:
+            return
+        start = time.time()
+        self.plan_now(first_observation=True)
+        self.event_replans += 1
+        if len(self.event_examples)<128:
+            self.event_examples.append((round(start,4),round(time.time()-start,4),
+                                        round(speed,2),round(trigger[0],2),round(trigger[1],2)))
+
+    def tick(self):
+        self.plan_now(first_observation=False)
+
+    def plan_now(self, first_observation):
+        now = time.monotonic()
+        if (self.pose is None or now-self.last_scan >= .26 or
+                (not first_observation and now-self.last_plan < .085)):
             return
         xy, yaw, speed, _, _, received = self.predict_pose(now, time.time()+.018)
         if now-received >= .22:
@@ -353,6 +430,7 @@ class LocalPlanner(MotionNode):
             self.publish_path()
             return
         s, d = self.course.project(xy)
+        self.planned_centers = scene[0][:,:2].copy()
         self.plan(xy, yaw, speed, s, d, now, *scene)
         self.publish_path()
 
@@ -397,9 +475,15 @@ class LocalPlanner(MotionNode):
         lattice_y = points[:,:,1].copy()
         selected = None
         narrow_route = False
+        approach_room = None
+        paired = False
+        if len(obstacles)>=2:
+            forward = sorted((course.project(o[:2])[0]-s)%course.length for o in obstacles)
+            paired = forward[1]<7.5 and forward[1]-forward[0]<3.2
         searches = [] if self.recovering else [(anchor, anchor_yaw, False, .48, planning_occupied)]
         searches.append((d, yaw, True, .48, planning_occupied))
-        if obstacles.size:
+        if obstacles.size and (self.recovering or speed_now <= 3.2 or paired):
+            # Explore physical-width options before the inflated corridor closes.
             searches.append((d, yaw, True, .48, occupied))
         if not self.recovering:
             searches.append((anchor, anchor_yaw, False, 1.65, planning_occupied))
@@ -407,6 +491,9 @@ class LocalPlanner(MotionNode):
             wider_turn = curve_weight > .48
             full_route = selected is not None and len(selected[0]) == HORIZON
             if from_pose and full_route:
+                continue
+            early_narrow = geometry is occupied and speed_now>=1.8 and not self.recovering
+            if early_narrow and not paired and selected is not None and len(selected[0])>=9:
                 continue
             if wider_turn:
                 if not full_route or not obstacles.size or speed_now < 2.5:
@@ -470,6 +557,26 @@ class LocalPlanner(MotionNode):
                 if plan_clear(path[:,0].copy(), path[:,1].copy(), heading, course.distance,
                               geometry, course.origin, course.resolution,
                               wall_floor, obstacle_floor):
+                    if early_narrow:
+                        end = checked_prefix(path, heading, 0, course.distance, planning_occupied,
+                                             course.origin, course.resolution)
+                        safe = np.sum(np.linalg.norm(np.diff(path[:end],axis=0),axis=1))
+                        brake = .17*speed_now+max(0.,speed_now**2-1.35**2)/6.
+                        if abs(math.remainder(heading[0]-yaw,math.tau))>.27:
+                            continue
+                        protected = all(recovery_clearance(
+                            point[0],point[1],angle,course.wall_field,occupied,course.origin,
+                            course.resolution,course.half_length,course.half_width,
+                            course.pullaway_nose) >= .025 for point,angle in zip(path,heading))
+                        if not protected:
+                            continue
+                        if safe < brake:
+                            if paired:
+                                approach_room = safe if approach_room is None else max(approach_room,safe)
+                            continue
+                        self.early_narrow_paths += 1
+                        if len(self.passage_probes)<32:
+                            self.passage_probes.append(('commit',round(speed_now,2),round(safe,2),round(brake,2)))
                     if wider_turn:
                         trial = self.profile(s+dense,path,heading,obstacles,HORIZON)
                         controlled = np.max(np.abs(trial[2][3:79])) < np.max(np.abs(current[2][3:79]))
@@ -505,6 +612,13 @@ class LocalPlanner(MotionNode):
             math.remainder(selected[3][0]-yaw,math.tau)) <= .27
         needs_recovery = (selected is None or len(selected[0]) < 9
                           or (self.recovering and not align_for_exit))
+        if needs_recovery and not self.recovering and self.route is not None:
+            # Use the remaining checked corridor only until its original expiry.
+            # A short fresh horizon alone does not invalidate a clear long path.
+            if len(self.route[0]) >= 9:
+                self.retain_checked_route(xy,yaw,speed_now,occupied,now)
+                if self.route is not None:
+                    return
         if speed_now < 2.6 and needs_recovery:
             reference = s+np.arange(31)*.10
             reference_xy, reference_normal = course.frames(reference)
@@ -513,7 +627,7 @@ class LocalPlanner(MotionNode):
             curve_limit = .94*math.tan(min(-vehicle[8],vehicle[9]))/(vehicle[3]+vehicle[4])
             escape = forward_recovery(xy,yaw,reference_xy,reference_yaw,course.wall_field,
                                       occupied,course.origin,course.resolution,
-                                      course.half_length,course.half_width,curve_limit)
+                                      course.half_length,course.half_width,course.pullaway_nose,curve_limit)
             if len(escape):
                 path, heading = escape[:,:2].copy(), escape[:,2]
                 arc = .10*np.arange(len(path))
@@ -536,7 +650,20 @@ class LocalPlanner(MotionNode):
         )
         self.short_paths += len(offsets) < 4
         if narrow_route:
-            speed = np.minimum(speed,1.35)
+            clearance_profile(path,heading,speed,course.wall_field,occupied,
+                              course.origin,course.resolution,course.half_length,course.half_width,course.pullaway_nose,
+                              1.35,3.)
+        elif approach_room is not None:
+            # This path stays in the ordinary corridor while the car slows
+            # for a separately verified tight passage. Do not commit to the
+            # tight path until its measured stopping-distance test succeeds.
+            arc = np.r_[0.,np.cumsum(np.linalg.norm(np.diff(path,axis=0),axis=1))]
+            remaining = np.maximum(approach_room-arc,0.)
+            safe_speed = np.sqrt((3.*.17)**2+1.35**2+6.*remaining)-3.*.17
+            np.minimum(speed,np.clip(safe_speed,1.35,3.),out=speed)
+            self.pending_narrow_brakes+=1
+            if len(self.passage_probes)<32:
+                self.passage_probes.append(('brake',round(speed_now,2),round(approach_room,2),round(speed[0],2)))
         self.route = progress, offsets, path, yaw_fit, curvature, speed
         self.recovering = False
         self.last_valid_plan = now
@@ -588,8 +715,7 @@ class LocalPlanner(MotionNode):
         grip = course.vehicle[0]*9.81
         lateral_budget = grip*(.967+.012*open_space)
         turn_speed = np.sqrt(lateral_budget/np.maximum(np.abs(curvature), .065))
-        gentle_bend = 1./(1.+5.*np.abs(curvature))
-        obstacle_speed = 3.82+.54*gentle_bend+5.*np.maximum(braking_distance-.45,0.)
+        obstacle_speed = obstacle_speed_limit(braking_distance,curvature)
         speed = np.minimum(np.minimum(reference_speed, turn_speed), obstacle_speed)
         if knot_count < 4:
             speed = np.minimum(speed, .55)
@@ -615,5 +741,7 @@ def warmup(course):
     path_seconds(np.full(10,.1),np.full(11,4.),3.)
     refine_offsets(np.zeros(4),np.full(4,-.2),np.full(4,.2),np.zeros(4),0.)
     heading = np.zeros(len(center))
+    clearance_profile(center,np.zeros(len(center)),np.ones(len(center)),course.wall_field,occupied,
+                      *map_args,course.half_length,course.half_width,course.pullaway_nose,1.35,3.)
     forward_recovery(center[0],0.,center,heading,course.wall_field,occupied,*map_args,
-                     course.half_length,course.half_width,1.25)
+                     course.half_length,course.half_width,course.pullaway_nose,1.25)

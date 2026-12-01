@@ -1,9 +1,10 @@
-"""Track obstacle footprints from registered LiDAR and official detections."""
+"""Track obstacle footprints from LiDAR registered with the estimated vehicle pose."""
 from collections import deque
 from dataclasses import dataclass
 import math
 import time
 
+from ackermann_msgs.msg import AckermannDriveStamped
 from f110_msgs.msg import Obstacle, ObstacleArray
 from geometry_msgs.msg import Point32, PoseStamped
 from nav_msgs.msg import Odometry
@@ -27,7 +28,6 @@ class Track:
     full_seen: bool
     surface: np.ndarray
     surface_at: float
-    clear_frames: int = 0
     identifier: int = 0
 
 
@@ -73,7 +73,7 @@ def match_walls(field, gradients, origin, resolution, scan_xy, xy, yaw):
         offset = trial
         residual, loss, coords, rotated = result
     if (loss < initial_loss-.0012 or loss < .0045) and np.count_nonzero(abs(residual)<.095) >= 24:
-        return offset
+        return offset, loss
     return None
 
 
@@ -128,21 +128,29 @@ class ObstacleTracker(Node):
         super().__init__('berlin_obstacle_tracker')
         self.course = course
         self.pose = None
-        self.tracks, self.detector_tracks = [], []
-        self.detector_stamp = -math.inf
+        self.tracks = []
         self.next_id = 0
-        self.detector_paths = self.cleared_detector_tracks = 0
         self.closer_pf_scan_pairs = self.unregistered_obstacle_scans = self.long_detection_frames = 0
         self.last_localization = 0.
+        self.last_wall_pose = None
+        self.continuity_uses = 0
+        self.last_wall_speed = math.inf
+        self.last_moving_command = -math.inf
+        self.pending_wall = None
+        self.keep_wall_reference = False
+        self.create_subscription(AckermannDriveStamped, '/drive', self.read_drive, 1)
         self.pf_scan_times = deque(maxlen=12)
         self.wall_fix = self.create_publisher(PoseStamped, WALL_FIX_TOPIC, 3)
         self.obstacles = self.create_publisher(ObstacleArray, OBSTACLE_TOPIC, 3)
         self.footprints = self.create_publisher(PointCloud, FOOTPRINT_TOPIC, 3)
         self.create_subscription(Odometry, '/car_state/odom', self.read_pose, qos_profile_sensor_data)
         self.create_subscription(LaserScan, '/scan', self.read_scan, qos_profile_sensor_data)
-        self.create_subscription(ObstacleArray, '/perception/detection/raw_obstacles',
-                                 self.read_detector, qos_profile_sensor_data)
         self.create_subscription(TFMessage, '/tf', self.read_pf_transform, qos_profile_sensor_data)
+
+    # read_drive 함수는 Kimwoo666 담당
+    def read_drive(self, message):
+        if abs(message.drive.speed) > .10:
+            self.last_moving_command = time.monotonic()
 
     # read_pose 함수는 Kimwoo666 담당
     def read_pose(self, message):
@@ -181,11 +189,19 @@ class ObstacleTracker(Node):
         # of the controller's low-latency pose extrapolation.
         source = self.scan_pose_stamp(xy, yaw, odom_stamp)
         dt = scan_stamp-source
+        old = self.last_wall_pose
+        stopped_gap = (old is not None and .32 < scan_stamp-old[0] < 15.
+                       and self.last_wall_speed < .18 and speed < .85
+                       and now-self.last_moving_command > .5)
+        pending = self.pending_wall
+        confirming = pending is not None and 0. < scan_stamp-pending[0] < .20
         if not -.04 <= dt <= .12:
             source = odom_stamp
             dt = scan_stamp-source
             if not -.04 <= dt <= .11:
-                return
+                if not (stopped_gap or confirming):
+                    return
+                dt = 0.
         self.closer_pf_scan_pairs += source < odom_stamp
         direction = yaw+yaw_rate*dt*.5
         predicted = xy+speed*dt*np.array([math.cos(direction), math.sin(direction)])
@@ -196,13 +212,61 @@ class ObstacleTracker(Node):
                                  ranges[usable]*np.sin(headings[usable])))
         course = self.course
         angle = yaw+yaw_rate*dt
-        correction = None
+        fit = None
         if len(rays) >= 36:
-            correction = match_walls(course.wall_field, course.wall_gradients, course.origin,
-                                     course.resolution, rays, predicted, angle)
-        if correction is not None:
+            map_args = course.wall_field, course.wall_gradients, course.origin, course.resolution, rays
+            fit = match_walls(*map_args, predicted, angle)
+            # A recent scan registration gives a second starting point during
+            # a PF jump. Both hypotheses must explain the current laser returns.
+            if stopped_gap or confirming:
+                # After a stationary sensor outage, validate the last settled
+                # pose with two new wall scans before using it for navigation.
+                anchor = pending if confirming else old
+                delta = min(scan_stamp-anchor[0], .15) if confirming else 0.
+                coast_yaw = anchor[2]+yaw_rate*delta
+                coast = anchor[1]+speed*delta*np.array([math.cos(coast_yaw),math.sin(coast_yaw)])
+                prior = match_walls(*map_args, coast, coast_yaw)
+                consistent = (np.linalg.norm(coast-predicted) < .18 and
+                              abs(math.remainder(coast_yaw-angle,math.tau)) < .10)
+                if (prior is not None and prior[1] < .0045 and
+                        (consistent or fit is None or prior[1]+.0004 < .8*fit[1])):
+                    offset = prior[0]
+                    if not confirming:
+                        self.pending_wall = scan_stamp, coast+offset[:2], coast_yaw+offset[2]
+                        return
+                    predicted, angle, fit = coast, coast_yaw, prior
+                    self.keep_wall_reference = True
+                    self.get_logger().info('reacquired walls on two fresh scans after stationary gap')
+                self.pending_wall = None
+            elif self.last_wall_pose is not None:
+                old_stamp, old_xy, old_yaw = self.last_wall_pose
+                elapsed = scan_stamp-old_stamp
+                lifetime = .26 if self.keep_wall_reference else .14
+                if 0. < elapsed <= lifetime:
+                    mid = old_yaw+.5*yaw_rate*elapsed
+                    coast = old_xy+speed*elapsed*np.array([math.cos(mid),math.sin(mid)])
+                    coast_yaw = old_yaw+yaw_rate*elapsed
+                    if (np.linalg.norm(coast-predicted) > .14 or
+                            abs(math.remainder(coast_yaw-angle, math.tau)) > .085):
+                        prior_fit = match_walls(*map_args, coast, coast_yaw)
+                        tracked = (self.keep_wall_reference and prior_fit is not None
+                                   and prior_fit[1] < .018)
+                        if tracked or (prior_fit is not None and
+                                       (fit is None or prior_fit[1]+.0004 < .9*fit[1])):
+                            predicted, angle, fit = coast, coast_yaw, prior_fit
+                            self.continuity_uses += 1
+                            if self.continuity_uses == 1 or self.continuity_uses % 100 == 0:
+                                self.get_logger().info(f'wall continuity matches {self.continuity_uses}')
+                        elif self.keep_wall_reference:
+                            fit = None
+                    elif fit is not None:
+                        self.keep_wall_reference = False
+        if fit is not None:
+            correction, _ = fit
             angle += correction[2]
             position = predicted + correction[:2]
+            self.last_wall_pose = scan_stamp, position, angle
+            self.last_wall_speed = speed
             fix = PoseStamped()
             fix.header.frame_id = 'map'
             fix.header.stamp = message.header.stamp
@@ -212,7 +276,6 @@ class ObstacleTracker(Node):
             self.wall_fix.publish(fix)
             laser = position + .27*np.array([math.cos(angle), math.sin(angle)])
             self.update_tracks(obstacle_surfaces(message, laser, angle, course), laser, now)
-            self.clear_detector_tracks(message,laser,angle)
         else:
             # Localization and detection consume the same scan. A poor wall
             # match need not discard a distinct return far inside free space.
@@ -244,60 +307,10 @@ class ObstacleTracker(Node):
                 self.long_detection_frames += far_seen
         self.publish_tracks(now)
 
-    # read_detector 함수는 Kimwoo666 담당
-    def read_detector(self, message):
-        # These detections come from time-stamped LiDAR and the map/laser TF.
-        if self.pose is None or message.header.frame_id != 'map':
-            return
-        stamp = message.header.stamp.sec+message.header.stamp.nanosec*1.e-9
-        if stamp <= self.detector_stamp or not -.025 <= time.time()-stamp <= .16:
-            return
-        self.detector_stamp = stamp
-        now = time.monotonic()
-        observed = []
-        course = self.course
-        for item in message.obstacles:
-            s, d, size = item.s_center, item.d_center, item.size
-            if item.is_actually_a_gap or not (math.isfinite(s) and math.isfinite(d) and .08 <= size <= .66):
-                continue
-            xy = course.position(s,d)
-            radius = float(np.clip(.60*size,.21,.30))
-            grid = (xy-course.origin)/course.resolution-.5
-            room = map_coordinates(course.wall_field, grid[::-1,None], order=1, cval=-1.)[0]
-            if room >= radius+.05:
-                observed.append((xy,radius,xy,True))
-        self.update_tracks(observed,self.pose[0],now,self.detector_tracks,.78)
-
-    # clear_detector_tracks 함수는 Kimwoo666 담당
-    def clear_detector_tracks(self, scan, laser, yaw):
-        # A missing detection is not evidence of free space around a corner.
-        # Clear a confirmed obstacle after consecutive scans see past it.
-        if not math.isfinite(scan.angle_increment) or scan.angle_increment <= 0.:
-            return
-        depths = np.asarray(scan.ranges)
-        kept = []
-        for track in self.detector_tracks:
-            dx,dy = track.xy-laser
-            distance = math.hypot(dx,dy)
-            bearing = math.remainder(math.atan2(dy,dx)-yaw,math.tau)
-            center = round((bearing-scan.angle_min)/scan.angle_increment)
-            half = max(2,min(14,int(.12/(max(distance,.55)*scan.angle_increment))))
-            clear = False
-            if .8 < distance < 7. and half <= center < len(depths)-half:
-                rays = depths[center-half:center+half+1]
-                clear = np.count_nonzero(rays>distance+track.radius+.10) >= .88*len(rays)
-            track.clear_frames = track.clear_frames+1 if clear else 0
-            if track.clear_frames < 3:
-                kept.append(track)
-            else:
-                self.cleared_detector_tracks += 1
-        self.detector_tracks[:] = kept
-
     # update_tracks 함수는 Kimwoo666 담당
-    def update_tracks(self, observed, laser, now, tracks=None, lifetime=.46):
-        if tracks is None:
-            tracks = self.tracks
-        tracks[:] = [track for track in tracks if now-track.seen < lifetime]
+    def update_tracks(self, observed, laser, now):
+        tracks = self.tracks
+        tracks[:] = [track for track in tracks if now-track.seen < .46]
         unmatched = list(tracks)
         for xy, radius, surface, full_seen in observed:
             match = min(unmatched, key=lambda track: np.linalg.norm(track.xy-xy), default=None)
@@ -317,7 +330,6 @@ class ObstacleTracker(Node):
                 match.radius = max(radius, .98*match.radius)
                 match.count += 1
                 match.seen = now
-                match.clear_frames = 0
                 match.full_seen |= full_seen
                 if full_seen:
                     match.surface = surface
@@ -329,12 +341,6 @@ class ObstacleTracker(Node):
         tracks = [track for track in self.tracks
                   if track.count >= (2 if track.full_seen else 3)
                   and now-track.seen < .46 and np.linalg.norm(track.xy-xy) < 13.]
-        extra = [track for track in self.detector_tracks
-                 if track.count >= 3 and now-track.seen < .64
-                 and np.linalg.norm(track.xy-xy) < 13.
-                 and all(np.linalg.norm(track.xy-match.xy) > .38 for match in tracks)]
-        tracks.extend(extra)
-        self.detector_paths += bool(extra)
         obstacles = np.asarray([[*track.xy, track.radius] for track in tracks],
                                dtype=float).reshape(-1,3)
         edges = [[*track.surface, .052] for track in tracks

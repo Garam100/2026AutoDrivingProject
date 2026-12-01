@@ -32,7 +32,10 @@ class Course:
         vehicle = yaml.safe_load((path.parent.parent/'config/SIM/sim_params.yaml').read_text())
         self.half_length = .5*float(vehicle['length'])
         self.half_width = .5*float(vehicle['width'])
-        self.pullaway_nose = self.half_length+.045
+        # The LiDAR sits ahead of the body centre. Protect both the physical
+        # bumper and the forward clearance measured about the LiDAR.
+        axle_span = float(vehicle['lf'])+float(vehicle['lr'])
+        self.pullaway_nose = max(self.half_length, .27+.5*axle_span)
         keys = ('mu', 'C_Sf', 'C_Sr', 'lf', 'lr', 'h', 'm', 'I', 's_min', 's_max',
                 'sv_min', 'sv_max', 'v_switch', 'a_max', 'v_min', 'v_max')
         self.vehicle = tuple(float(vehicle[key]) for key in keys)
@@ -97,12 +100,29 @@ class MotionNode(Node):
         super().__init__(name)
         self.course = course
         self.pose = self.localization = None
+        self.pose_discontinuous = False
+        self.wall_agreement = 0
+        self.last_agreement_stamp = -math.inf
         self.create_subscription(Odometry, '/car_state/odom', self.read_pose, qos_profile_sensor_data)
         self.create_subscription(PoseStamped, WALL_FIX_TOPIC, self.read_wall_fix, qos_profile_sensor_data)
 
     # read_pose 함수는 Kimwoo666 담당
     def read_pose(self, message):
-        self.pose = odometry(message)
+        self.accept_pose(odometry(message))
+
+    # accept_pose 함수는 Kimwoo666 담당
+    def accept_pose(self, incoming):
+        if self.pose is not None and self.localization is not None:
+            xy, angle, speed, rate, _, received = self.pose
+            dt = incoming[5]-received
+            if 0. < dt < .18:
+                reach = max(speed,incoming[2])*dt+.45
+                turn = max(abs(rate),abs(incoming[3]))*dt+.28
+                if (np.linalg.norm(incoming[0]-xy) > reach or
+                        abs(math.remainder(incoming[1]-angle,math.tau)) > turn):
+                    self.pose_discontinuous = True
+                    self.wall_agreement = 0
+        self.pose = incoming
 
     # read_wall_fix 함수는 Kimwoo666 담당
     def read_wall_fix(self, message):
@@ -117,6 +137,7 @@ class MotionNode(Node):
         middle_yaw = yaw + yaw_rate*age*.5
         xy = xy + speed*age*np.array([math.cos(middle_yaw), math.sin(middle_yaw)])
         yaw += yaw_rate*age
+        checked = False
         if self.localization is not None:
             position, angle, scan_stamp, updated = self.localization
             elapsed = command_time-scan_stamp
@@ -124,7 +145,19 @@ class MotionNode(Node):
                 middle = angle+yaw_rate*elapsed*.5
                 localized = position+speed*elapsed*np.array([math.cos(middle), math.sin(middle)])
                 weight = np.clip(1.-(elapsed-.065)/.075, 0., 1.)
+                if self.pose_discontinuous:
+                    checked = True
+                    if scan_stamp != self.last_agreement_stamp:
+                        self.last_agreement_stamp = scan_stamp
+                        aligned = (np.linalg.norm(localized-xy) < .24 and
+                                   abs(math.remainder(angle+yaw_rate*elapsed-yaw,math.tau)) < .14)
+                        self.wall_agreement = self.wall_agreement+1 if aligned else 0
+                        if self.wall_agreement >= 3:
+                            self.pose_discontinuous = False
+                    weight = 1.
                 xy += weight*(localized-xy)
                 yaw += weight*math.remainder(angle+yaw_rate*elapsed-yaw, math.tau)
 
+        if self.pose_discontinuous and not checked:
+            received = -math.inf
         return xy, yaw, speed, yaw_rate, stamp, received
