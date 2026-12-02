@@ -373,7 +373,7 @@ class LocalPlanner(MotionNode):
                 msg.wpnts.append(item)
         self.path.publish(msg)
 
-    # plan 함수는 Kimwoo666 담당
+    # plan 함수는 Kimwoo666 담당 (수정: 이석규)
     def plan(self, xy, yaw, speed_now, s, d, now, obstacles, occupied):
         course = self.course
         progress = s + np.arange(HORIZON)*STEP
@@ -473,7 +473,10 @@ class LocalPlanner(MotionNode):
                     if wider_turn:
                         trial = self.profile(s+dense,path,heading,obstacles,HORIZON)
                         controlled = np.max(np.abs(trial[2][3:79])) < np.max(np.abs(current[2][3:79]))
-                        if controlled and path_seconds(trial[0][:79],trial[3][:80],speed_now) < limit:
+                        # A bend tighter than the steering can follow is not a faster path.
+                        untrackable = np.max(np.abs(current[2][3:79])) > 1.25
+                        if controlled and (untrackable or
+                                           path_seconds(trial[0][:79],trial[3][:80],speed_now) < limit):
                             selected = filtered, dense, path, heading
                             narrow_route = False
                             self.wider_turn_updates += 1
