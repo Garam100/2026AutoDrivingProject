@@ -385,6 +385,29 @@ def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvatu
     return min(requested, entry_limit, turn_limit, max(1., last_requested, speed+1.9)+9.5*dt)
 
 
+# sight_speed_limit 함수는 이석규 담당
+def sight_speed_limit(path, travel, xy, yaw, speed, angle_min, angle_step, ranges,
+                      decel=8., margin=.9, floor=2.):
+    """Speed at which the car can still stop (decel m/s^2, margin m) inside the visible path.
+    A path point counts as seen when the LiDAR ray toward it reaches at least .3 m short of it;
+    the first point hidden behind a wall corner or an object ends the visible stretch.
+    Points outside the scan's field of view count as hidden."""
+    horizon = min(speed*speed/(2.*decel)+margin+.5, 8.)
+    inside = (travel > .4) & (travel <= horizon)  # points beside or behind the laser are not tested
+    laser = xy + .27*np.array([math.cos(yaw), math.sin(yaw)])
+    rel = path[inside]-laser
+    distance = np.hypot(rel[:, 0], rel[:, 1])
+    bearing = np.arctan2(rel[:, 1], rel[:, 0])-yaw
+    bearing = (bearing+math.pi) % (2.*math.pi)-math.pi
+    beam = np.rint((bearing-angle_min)/angle_step).astype(np.int64)
+    in_view = (beam >= 0) & (beam < len(ranges))
+    seen = np.zeros(len(beam), dtype=bool)
+    seen[in_view] = ~(ranges[beam[in_view]] < distance[in_view]-.3)
+    hidden = np.flatnonzero(~seen)
+    sight = float(travel[inside][hidden[0]]) if hidden.size else horizon
+    return max(floor, math.sqrt(max(2.*decel*(sight-margin), 0.)))
+
+
 # forward_clear 함수는 Kimwoo666 담당
 @njit(cache=True)
 def forward_clear(points, age, speed, rate, steering, next_steering, next_speed, vehicle, nose):
@@ -436,7 +459,7 @@ class RaceController(MotionNode):
         self.last_tick = time.monotonic()
         self.last_scan = self.last_cloud = 0.
         self.last_clearance_brake = -math.inf
-        self.scan_cloud = self.near_scan = None
+        self.scan_cloud = self.near_scan = self.scan_rays = None
         self.steering_commands = deque([(-math.inf, 0.)], maxlen=64)
         self.actuator_stamp = None
         self.actuator_angle = 0.
@@ -502,7 +525,7 @@ class RaceController(MotionNode):
             angle = steer_actuator_step(angle, target, *bounds)
         return angle
 
-    # read_scan 함수는 Kimwoo666 담당
+    # read_scan 함수는 Kimwoo666 담당 (수정: 이석규)
     def read_scan(self, message):
         now = time.monotonic()
         self.last_scan = now
@@ -518,6 +541,7 @@ class RaceController(MotionNode):
         if self.pose is None or now-self.last_cloud < .048:
             return
         self.last_cloud = now
+        self.scan_rays = now, message.angle_min, message.angle_increment, np.asarray(message.ranges)
         scan_stamp = message.header.stamp.sec + message.header.stamp.nanosec*1.e-9
         depths = np.asarray(message.ranges)[::3]
         angles = message.angle_min+3.*message.angle_increment*np.arange(len(depths))
@@ -879,6 +903,9 @@ class RaceController(MotionNode):
             requested = grip_speed_limit(requested, speed, steering, dt, self.last_requested,
                                          self.course.vehicle[0], curvature[closest:], ahead,
                                          obstacle_distance[closest:])
+            if self.scan_rays is not None and now-self.scan_rays[0] < .15:
+                requested = min(requested, sight_speed_limit(path[closest:], ahead-ahead[0], xy, yaw,
+                                                             speed, *self.scan_rays[1:]))
             self.last_steer = steering
             cmd.drive.steering_angle = steering
             cmd.drive.speed = requested
