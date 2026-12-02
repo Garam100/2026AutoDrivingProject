@@ -68,4 +68,19 @@ python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR" --node tracker --node plan
 python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR" --node planner --node controller --team-obstacles
 ```
 
+## 속도 제한과 정지 탈출 (이석규)
+
+`controller.py`의 마지막 단계에서 속도 명령을 두 제한 중 낮은 값으로 자른다.
+
+- `grip_speed_limit`: 타이어 마찰, 앞 경로 곡률, 현재 조향각, 가속 경사로 정한 제한
+- `sight_speed_limit`: LiDAR로 보이는 경로 안에서 멈출 수 있는 속도로 정한 제한
+
+앞으로 갈 수 없는 정지 상태에서는 다음 순서로 빠져나온다.
+
+1. `tick` 저속 분기가 근거리 스캔으로 다섯 방향을 검사한다.
+2. 출발할 수 있는 방향이 없으면 여유가 가장 큰 쪽으로 바퀴를 돌린다.
+3. 그래도 막혀 있으면 `reverse_recovery`가 차체 여유를 확인한 원호로 최대 0.30 m 후진한다.
+
+시험 결과와 비교는 [`docs/lsk_berlin_speed_results.md`](../docs/lsk_berlin_speed_results.md)에 있다.
+
 `/local_waypoints`는 `f110_msgs/WpntArray`이고, 우리 제어기는 점마다 지도 좌표·진행 방향·곡률·목표 속도를 읽는다. 팀 추적기는 장애물이 없을 때도 빈 `ObstacleArray`를 발행해야 한다. 우리 제어기와 팀 제어기 중 하나만 `/drive`를 발행하도록 실행한다.
