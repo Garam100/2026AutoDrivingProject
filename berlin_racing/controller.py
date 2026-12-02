@@ -357,6 +357,34 @@ def paired_command(state, previous_steer, previous_speed, steering, requested, f
     return best_steer,best_speed
 
 
+# grip_speed_limit 함수는 이석규 담당
+def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvature, ahead, obstacle_distance):
+    """Final speed cap from tyre grip, path curvature and an acceleration ramp.
+    - Open bends use .95 of the grip; bends near the steering lock (curvature .85 -> 1.05 1/m)
+      fall back to .58, leaving room to correct.
+    - With no obstacle near the path ahead and below 6.5 m/s, open bends get up to .15 more grip share
+      and a brief steering correction sharper than the road does not set the speed alone.
+    - The ramp follows the measured speed (+1.9 m/s headroom, 9.5 m/s^2) so the simulator's
+      proportional speed loop reaches full acceleration."""
+    grip = mu*9.81
+    road_curve = np.maximum(np.abs(curvature), .06)
+    travel = ahead-ahead[0]
+    brake_distance = np.maximum(travel-.13*speed, 0.)
+    clear_ahead = float(np.min(obstacle_distance[travel <= 2.+.8*speed]))
+    free = float(np.clip((clear_ahead-.6)/.6, 0., 1.)*np.clip(6.5-speed, 0., 1.))
+    extra = .15*free
+    share = (.95+extra-extra*np.clip((road_curve-.45)/.3, 0., 1.)
+             -.37*np.clip((road_curve-.85)/.2, 0., 1.))
+    entry_limit = math.sqrt(float(np.min(share*grip/road_curve + 6.*brake_distance)))
+    steer_curve = max(abs(math.tan(steering))/WHEELBASE, .06)
+    near_road = float(np.max(road_curve[travel <= max(.3*speed, .5)]))
+    relief = 1.-.30*free
+    steer_curve = max(.06, min(steer_curve, max(relief*steer_curve, 1.15*near_road)))
+    turn_limit = math.sqrt((.95+extra-extra*min(max((steer_curve-.45)/.3, 0.), 1.)
+                            -.37*min(max((steer_curve-.85)/.2, 0.), 1.))*grip/steer_curve)
+    return min(requested, entry_limit, turn_limit, max(1., last_requested, speed+1.9)+9.5*dt)
+
+
 # forward_clear 함수는 Kimwoo666 담당
 @njit(cache=True)
 def forward_clear(points, age, speed, rate, steering, next_steering, next_speed, vehicle, nose):
@@ -500,7 +528,7 @@ class RaceController(MotionNode):
         self.near_scan = (scan_stamp,np.column_stack((
             .27+depths[near]*np.cos(angles[near]),depths[near]*np.sin(angles[near]))))
 
-    # tick 함수는 Kimwoo666 담당
+    # tick 함수는 Kimwoo666 담당 (수정: 이석규)
     def tick(self):
         now = time.monotonic()
         if self.pose is None or not self.last_scan:
@@ -768,15 +796,10 @@ class RaceController(MotionNode):
                 else:
                     requested = min(requested,max(speed-.65,.85))
             # Constrain the final command, including speed increases from the
-            # predictive checks. Reserve tire grip and distance for a delayed brake.
-            grip = .58*self.course.vehicle[0]*9.81
-            road_curve = np.maximum(np.abs(curvature[closest:]), .06)
-            brake_distance = np.maximum(ahead-ahead[0]-.13*speed, 0.)
-            entry_limit = math.sqrt(float(np.min(grip/road_curve + 6.*brake_distance)))
-            steer_curve = abs(math.tan(steering))/WHEELBASE
-            turn_limit = math.sqrt(grip/max(steer_curve, .06))
-            requested = min(requested, entry_limit, turn_limit,
-                            max(1., self.last_requested)+3.*dt)
+            # predictive checks (grip_speed_limit).
+            requested = grip_speed_limit(requested, speed, steering, dt, self.last_requested,
+                                         self.course.vehicle[0], curvature[closest:], ahead,
+                                         obstacle_distance[closest:])
             self.last_steer = steering
             cmd.drive.steering_angle = steering
             cmd.drive.speed = requested
