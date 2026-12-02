@@ -424,7 +424,7 @@ def forward_clear(points, age, speed, rate, steering, next_steering, next_speed,
 
 
 class RaceController(MotionNode):
-    # __init__ 함수는 Kimwoo666 담당
+    # __init__ 함수는 Kimwoo666 담당 (수정: 이석규)
     def __init__(self, course, team_obstacles=False):
         super().__init__('berlin_controller', course)
         self.obstacle_input = ObstacleInput(self, course, team_obstacles)
@@ -444,6 +444,8 @@ class RaceController(MotionNode):
         self.actuator_differences = []
         self.paired_updates = self.predictive_steering_updates = self.profile_speed_updates = 0
         self.straight_speed_releases = self.restart_limits = self.clear_pullaways = 0
+        self.reverse_plan = self.stall_since = None
+        self.reverse_recoveries = self.standstill_steers = 0
         self.transient_turn_releases = self.close_pass_releases = self.turn_brake_limits = 0
         self.braking_reserve_updates = self.rotation_brake_updates = 0
         self.paired_runtime = []
@@ -527,6 +529,60 @@ class RaceController(MotionNode):
         near = (.025 < depths) & (depths < 1.35) & (np.abs(angles)<2.1)
         self.near_scan = (scan_stamp,np.column_stack((
             .27+depths[near]*np.cos(angles[near]),depths[near]*np.sin(angles[near]))))
+
+    # reverse_recovery 함수는 이석규 담당
+    def reverse_recovery(self, xy, yaw, speed, dt, now, path_yaw, geometry, actual_steer):
+        """Boxed in at standstill: back up at most .30 m along an arc whose every pose keeps
+        min(start margin, .030 m), as the planner's forward_recovery does, ending most aligned with the path.
+        Returns (speed, steer) while a reverse is active, else None."""
+        if self.reverse_plan is None:
+            if abs(speed) > .15:
+                self.stall_since = None
+                return None
+            if self.stall_since is None:
+                self.stall_since = now
+            if now-self.stall_since < .6:
+                return None
+            best = None
+            start = footprint_margin(np.array([xy[0], xy[1], 0., 0., yaw, 0., 0.]), *geometry, True)
+            if not start > 0.:
+                return None
+            floor = min(start, .030)
+            for delta in (-.40, -.20, 0., .20, .40):
+                end = self.reverse_arc(xy[0], xy[1], yaw, delta, .30, geometry, floor)
+                if end is None:
+                    continue
+                error = abs(math.remainder(end-path_yaw, math.tau))
+                if best is None or error < best[0]:
+                    best = error, delta
+            if best is None:
+                return None
+            self.reverse_plan = [best[1], .30, xy[0], xy[1], floor]
+            self.reverse_recoveries += 1
+        delta, length, x0, y0, floor = self.reverse_plan
+        if abs(actual_steer-delta) > .06:
+            return 0., delta  # turn the wheels before moving
+        left = length-math.hypot(xy[0]-x0, xy[1]-y0)
+        if left <= .02:
+            self.reverse_plan, self.stall_since = None, None
+            return 0., delta
+        if self.reverse_arc(xy[0], xy[1], yaw, delta, left, geometry, floor) is None:
+            self.reverse_plan, self.stall_since = None, now
+            return 0., delta
+        return -.40, delta
+
+    # reverse_arc 함수는 이석규 담당
+    @staticmethod
+    def reverse_arc(x, y, heading, delta, length, geometry, floor):
+        """End heading of a backward arc if every 5 cm pose keeps >= floor footprint margin."""
+        for _ in range(max(1, int(math.ceil(length/.05)))):
+            heading -= .05*math.tan(delta)/WHEELBASE
+            x -= .05*math.cos(heading)
+            y -= .05*math.sin(heading)
+            margin = footprint_margin(np.array([x, y, 0., 0., heading, 0., 0.]), *geometry, True)
+            if not margin >= floor:  # nan (off map) also fails
+                return None
+        return heading
 
     # tick 함수는 Kimwoo666 담당 (수정: 이석규)
     def tick(self):
@@ -765,12 +821,21 @@ class RaceController(MotionNode):
                     points = measured[1]
                     age = command_time-measured[0]
                     state = vehicle_state(*xy,yaw,speed,yaw_rate,actual_steer,course.vehicle)
-                    geometry = course.distance,course.origin,course.resolution,occupied
+                    # Like the fast branch, check the body forecast against the raw near scan
+                    # too, not only tracked obstacles (a close box can drop out of tracking).
+                    cosine, sine = math.cos(yaw), math.sin(yaw)
+                    near_world = xy + points @ np.array([[cosine,sine],[-sine,cosine]])
+                    near_occupied = np.vstack((occupied,np.column_stack((near_world,np.full(len(near_world),.021)))))
+                    geometry = course.distance,course.origin,course.resolution,near_occupied
                     room = footprint_margin(state,*geometry,True)
                     required = max(.030,min(.057,room-.004))
-                    directions = steering, .5*(steering+minimum_steer), .5*(steering+maximum_steer)
-                    for candidate in (nominal_speed,min(nominal_speed,.90),min(nominal_speed,.52),
-                                      min(nominal_speed,.28)):
+                    directions = (steering, .5*(steering+minimum_steer), .5*(steering+maximum_steer),
+                                  minimum_steer, maximum_steer)
+                    best_clearance, best_direction = -np.inf, steering
+                    reversing = self.reverse_plan is not None
+                    for candidate in (() if reversing else
+                                      (nominal_speed,min(nominal_speed,.90),min(nominal_speed,.52),
+                                       min(nominal_speed,.28))):
                         for direction in directions:
                             if not forward_clear(points,age,speed,yaw_rate,actual_steer,
                                                  direction,candidate,course.vehicle,course.pullaway_nose):
@@ -781,8 +846,22 @@ class RaceController(MotionNode):
                             if clearance >= required:
                                 requested,steering = candidate,direction
                                 break
+                            if clearance > best_clearance:
+                                best_clearance, best_direction = clearance, direction
                         if requested > 0.:
                             break
+                    if requested == 0.:
+                        # Stay stopped but turn the wheels toward the most room, so the
+                        # rate-limited steering can reach an angle that passes the same check.
+                        if abs(speed) < .15:  # never swing the wheels while still sliding
+                            steering = best_direction
+                        self.standstill_steers += 1
+                        backing = self.reverse_recovery(xy, yaw, speed, dt, now, heading[closest],
+                                                        geometry, actual_steer)
+                        if backing is not None:
+                            requested, steering = backing
+                    else:
+                        self.stall_since = None
                 if requested < nominal_speed-.03:
                     self.restart_limits += 1
                 else:
