@@ -572,6 +572,7 @@ class RaceController(MotionNode):
             best = None
             start = footprint_margin(np.array([xy[0], xy[1], 0., 0., yaw, 0., 0.]), *geometry, True)
             if not start > 0.:
+                self.stall_since = now
                 return None
             floor = min(start, .030)
             for delta in (-.40, -.20, 0., .20, .40):
@@ -582,6 +583,7 @@ class RaceController(MotionNode):
                 if best is None or error < best[0]:
                     best = error, delta
             if best is None:
+                self.stall_since = now
                 return None
             self.reverse_plan = [best[1], .30, xy[0], xy[1], floor]
             self.reverse_recoveries += 1
@@ -589,13 +591,31 @@ class RaceController(MotionNode):
         if abs(actual_steer-delta) > .06:
             return 0., delta  # turn the wheels before moving
         left = length-math.hypot(xy[0]-x0, xy[1]-y0)
-        if left <= .02:
+        if left <= .10:  # the car rolls on about .08 m after the stop command at -.25 m/s
             self.reverse_plan, self.stall_since = None, None
             return 0., delta
         if self.reverse_arc(xy[0], xy[1], yaw, delta, left, geometry, floor) is None:
             self.reverse_plan, self.stall_since = None, now
             return 0., delta
-        return -.40, delta
+        return -.25, delta  # slow enough that the stop above holds within the checked arc
+
+    # routeless_escape 함수는 이석규 담당
+    def routeless_escape(self, xy, yaw, speed, dt, now, command_time, occupied):
+        """The planner found no path from here: at standstill back up with the same checks as
+        reverse_recovery, aiming along the track. Returns (speed, steer) or None."""
+        if speed > .15 or self.near_scan is None or not 0. <= command_time-self.near_scan[0] <= .11:
+            return None
+        course, points = self.course, self.near_scan[1]
+        cosine, sine = math.cos(yaw), math.sin(yaw)
+        near = xy + points @ np.array([[cosine,sine],[-sine,cosine]])
+        geometry = (course.distance, course.origin, course.resolution,
+                    np.vstack((occupied, np.column_stack((near, np.full(len(near), .021))))))
+        tangent = course.center(course.project(xy)[0], 1)
+        wheel = self.last_steer
+        if self.actuator_updates >= 5 and 0. <= command_time-self.actuator_stamp < .09:
+            wheel = self.actuated_steer(self.actuator_stamp, command_time, self.actuator_angle)
+        return self.reverse_recovery(xy, yaw, speed, dt, now, math.atan2(tangent[1], tangent[0]),
+                                     geometry, wheel)
 
     # reverse_arc 함수는 이석규 담당
     @staticmethod
@@ -913,6 +933,12 @@ class RaceController(MotionNode):
             cmd.drive.speed = requested
             if requested > original_limit+.01:
                 self.straight_speed_releases += 1
+        elif scene_obstacles is not None and now-received < .22 and now-self.last_scan < .26:
+            backing = self.routeless_escape(xy, yaw, speed, dt, now, command_time,
+                                            scene_obstacles[1])
+            if backing is not None:
+                cmd.drive.speed, cmd.drive.steering_angle = backing
+                self.last_steer = backing[1]
         self.last_requested = cmd.drive.speed
         self.steering_commands.append((time.time(), cmd.drive.steering_angle))
         self.drive.publish(cmd)
