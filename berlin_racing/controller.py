@@ -389,12 +389,14 @@ def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvatu
 
 # sight_speed_limit 함수는 이석규 담당
 def sight_speed_limit(path, travel, xy, yaw, speed, angle_min, angle_step, ranges,
-                      decel=8., margin=.9, floor=2.):
+                      decel=8., margin=.9, floor=2., obstacle_near=True):
     """Speed at which the car can still stop (decel m/s^2, margin m) inside the visible path.
     A path point counts as seen when the LiDAR ray toward it reaches at least .3 m short of it;
     the first point hidden behind a wall corner or an object ends the visible stretch.
     Points outside the scan's field of view count as hidden."""
-    horizon = min(speed*speed/(2.*decel)+margin+.5, 8.)
+    # Near an obstacle the horizon follows the current speed, so the command rises gradually there.
+    # Elsewhere it covers the stopping distance of any speed this limit can allow (up to ~10.7 m/s).
+    horizon = min(speed*speed/(2.*decel)+margin+.5, 8.) if obstacle_near else 8.
     inside = (travel > .4) & (travel <= horizon)  # points beside or behind the laser are not tested
     laser = xy + .27*np.array([math.cos(yaw), math.sin(yaw)])
     rel = path[inside]-laser
@@ -926,8 +928,11 @@ class RaceController(MotionNode):
                                          self.course.vehicle[0], curvature[closest:], ahead,
                                          obstacle_distance[closest:])
             if self.scan_rays is not None and now-self.scan_rays[0] < .15:
-                requested = min(requested, sight_speed_limit(path[closest:], ahead-ahead[0], xy, yaw,
-                                                             speed, *self.scan_rays[1:]))
+                travel = ahead-ahead[0]
+                obstacle_near = bool(np.min(obstacle_distance[closest:][travel <= 8.]) < 1.2)
+                requested = min(requested, sight_speed_limit(path[closest:], travel, xy, yaw,
+                                                             speed, *self.scan_rays[1:],
+                                                             obstacle_near=obstacle_near))
             self.last_steer = steering
             cmd.drive.steering_angle = steering
             cmd.drive.speed = requested
