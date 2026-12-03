@@ -244,13 +244,14 @@ def tracking_steer(state, first, low, high, requested, path, headings, vehicle, 
     return chosen
 
 
-# footprint_margin 함수는 Kimwoo666 담당
+# footprint_margin 함수는 Kimwoo666 담당 (수정: 이석규)
 @njit(cache=True)
 def footprint_margin(state, wall_distance, origin, resolution, occupied, interpolate=False):
     margin = np.inf
     x, y, yaw = state[0], state[1], state[4]
     c, s = math.cos(yaw), math.sin(yaw)
-    for forward in (-.29, 0., .29):
+    # Front edge as in the simulator's collision check: laser (.27 m) + (lf+lr)/2 (.165 m).
+    for forward in (-.29, .0725, .435):
         for lateral in (-.102, .102):
             px, py = x+forward*c-lateral*s, y+forward*s+lateral*c
             j = int(math.floor((px-origin[0])/resolution))
@@ -273,7 +274,8 @@ def footprint_margin(state, wall_distance, origin, resolution, occupied, interpo
         dx, dy = obstacle[0]-x, obstacle[1]-y
         if dx*dx+dy*dy > 3.:
             continue
-        a = abs(c*dx+s*dy)-.29
+        along = c*dx+s*dy
+        a = max(along-.435, -.29-along)
         b = abs(-s*dx+c*dy)-.102
         distance_to_body = math.hypot(max(a,0.), max(b,0.)) + min(max(a,b),0.)
         margin = min(margin, distance_to_body-obstacle[2]+.042)
@@ -408,7 +410,7 @@ def sight_speed_limit(path, travel, xy, yaw, speed, angle_min, angle_step, range
     return max(floor, math.sqrt(max(2.*decel*(sight-margin), 0.)))
 
 
-# forward_clear 함수는 Kimwoo666 담당
+# forward_clear 함수는 Kimwoo666 담당 (nose 값 수정: 이석규)
 @njit(cache=True)
 def forward_clear(points, age, speed, rate, steering, next_steering, next_speed, vehicle, nose):
     """Check the near scan in its own frame while the vehicle starts moving."""

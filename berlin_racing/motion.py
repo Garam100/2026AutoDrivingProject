@@ -32,7 +32,8 @@ class Course:
         vehicle = yaml.safe_load((path.parent.parent/'config/SIM/sim_params.yaml').read_text())
         self.half_length = .5*float(vehicle['length'])
         self.half_width = .5*float(vehicle['width'])
-        self.pullaway_nose = self.half_length+.045
+        # Simulator collision box front: laser offset .27 + (lf+lr)/2 (수정: 이석규).
+        self.pullaway_nose = max(self.half_length, .27+.5*(float(vehicle['lf'])+float(vehicle['lr'])))+.045
         keys = ('mu', 'C_Sf', 'C_Sr', 'lf', 'lr', 'h', 'm', 'I', 's_min', 's_max',
                 'sv_min', 'sv_max', 'v_switch', 'a_max', 'v_min', 'v_max')
         self.vehicle = tuple(float(vehicle[key]) for key in keys)
