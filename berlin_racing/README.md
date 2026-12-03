@@ -80,6 +80,11 @@ python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR" --node planner --node cont
 1. `tick` 저속 분기가 근거리 스캔으로 다섯 방향을 검사한다.
 2. 출발할 수 있는 방향이 없으면 여유가 가장 큰 쪽으로 바퀴를 돌린다.
 3. 그래도 막혀 있으면 `reverse_recovery`가 차체 여유를 확인한 원호로 최대 0.30 m 후진한다.
+4. 플래너가 경로를 못 찾고 멈춘 경우에는 `routeless_escape`가 같은 검사로 트랙 방향 후진 호를 고른다.
+
+차체 앞끝은 시뮬레이터 충돌 박스와 같은 0.435 m(레이저 0.27 m + (lf+lr)/2)로 검사한다. 앞 8 m에 장애물이 없으면 `sight_speed_limit`의 검사 범위를 8 m로 고정해 직선에서 가속을 늦추지 않는다.
+
+현재 브랜치 코드: berlin 장애물 1/3/5, 10조건 × 10랩, 100랩 무충돌, 10조건 평균 11.13초, best 9.54초(시뮬레이션, 각 조건 한 회).
 
 시험 결과와 비교는 [`docs/lsk_berlin_speed_results.md`](../docs/lsk_berlin_speed_results.md)에 있다.
 
