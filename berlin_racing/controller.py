@@ -99,6 +99,46 @@ def predicted_lateral_load(state, preceding, next_speed, next_steer, vehicle, pr
     return peak
 
 
+# Lead time of the speed command over the car (MAP controller's speed_lookahead,
+# Becker et al., ICRA 2023), so the speed loop has a gap to accelerate against.
+SPEED_LOOKAHEAD = .25
+LATERAL_SHARE = .58     # share of the tire grip used for cornering (kept from main)
+PROFILE_BRAKE = 3.      # braking assumed for corner entry, m/s^2 (kept from main)
+
+
+# speed_profile 함수는 Garam100 담당
+@njit(cache=True)
+def speed_profile(travel, curvature, speed, vehicle):
+    """Forward-backward speed profile along the local path.
+
+    Same scheme as the TUM trajectory_planning_helpers velocity solver: a
+    curvature speed limit, a backward pass that brakes within the friction
+    ellipse, then a forward pass from the current speed that accelerates with
+    the motor limit (a_max, reduced above v_switch) inside the same ellipse.
+    """
+    count = len(travel)
+    lateral = LATERAL_SHARE*vehicle[0]*9.81
+    v_switch, a_max = vehicle[12], vehicle[13]
+    limit = np.empty(count)
+    for i in range(count):
+        limit[i] = math.sqrt(lateral/max(abs(curvature[i]), .06))
+    for i in range(count-2, -1, -1):
+        step = travel[i+1]-travel[i]
+        used = min(limit[i+1]**2*abs(curvature[i+1])/lateral, 1.)
+        brake = PROFILE_BRAKE*math.sqrt(1.-used*used)
+        limit[i] = min(limit[i], math.sqrt(limit[i+1]**2+2.*brake*step))
+    current = min(speed, limit[0])
+    limit[0] = current
+    for i in range(count-1):
+        step = travel[i+1]-travel[i]
+        motor = a_max*v_switch/current if current > v_switch else a_max
+        used = min(current**2*abs(curvature[i])/lateral, 1.)
+        reachable = math.sqrt(current**2+2.*motor*math.sqrt(1.-used*used)*step)
+        limit[i+1] = min(limit[i+1], reachable)
+        current = limit[i+1]
+    return limit
+
+
 # braking_reserve_limit 함수는 Kimwoo666 담당
 @njit(cache=True)
 def braking_reserve_limit(speed, travel, curvature, vehicle):
@@ -500,7 +540,7 @@ class RaceController(MotionNode):
         self.near_scan = (scan_stamp,np.column_stack((
             .27+depths[near]*np.cos(angles[near]),depths[near]*np.sin(angles[near]))))
 
-    # tick 함수는 Kimwoo666 담당
+    # tick 함수는 Kimwoo666 담당 (수정: Garam100)
     def tick(self):
         now = time.monotonic()
         if self.pose is None or not self.last_scan:
@@ -769,14 +809,16 @@ class RaceController(MotionNode):
                     requested = min(requested,max(speed-.65,.85))
             # Constrain the final command, including speed increases from the
             # predictive checks. Reserve tire grip and distance for a delayed brake.
-            grip = .58*self.course.vehicle[0]*9.81
-            road_curve = np.maximum(np.abs(curvature[closest:]), .06)
-            brake_distance = np.maximum(ahead-ahead[0]-.13*speed, 0.)
-            entry_limit = math.sqrt(float(np.min(grip/road_curve + 6.*brake_distance)))
+            grip = LATERAL_SHARE*self.course.vehicle[0]*9.81
+            travel = ahead-ahead[0]
+            profile = speed_profile(travel, curvature[closest:], speed, self.course.vehicle)
+            # Distance the car can cover in the lead time, so a stopped car still
+            # gets a start command instead of reading the profile at its own position.
+            lead = SPEED_LOOKAHEAD*speed+.5*self.course.vehicle[13]*SPEED_LOOKAHEAD**2
+            profile_limit = float(np.interp(lead, travel, profile))
             steer_curve = abs(math.tan(steering))/WHEELBASE
             turn_limit = math.sqrt(grip/max(steer_curve, .06))
-            requested = min(requested, entry_limit, turn_limit,
-                            max(1., self.last_requested)+3.*dt)
+            requested = min(requested, profile_limit, turn_limit)
             self.last_steer = steering
             cmd.drive.steering_angle = steering
             cmd.drive.speed = requested
@@ -804,6 +846,7 @@ def warmup(course):
     predicted_lateral_load(state, 4., 4.5, .06, course.vehicle, 0.)
     turn_brake_target(7.5,6.5,1.3,course.vehicle)
     braking_reserve_limit(7.,np.arange(20)*.1,np.full(20,.15),course.vehicle)
+    speed_profile(np.arange(20)*.1,np.full(20,.15),4.,course.vehicle)
     paired_command(state,0.,4.,0.,4.,4.5,-.06,.06,.2,path,np.linspace(0.,3.,20),
                    np.zeros(20),np.full(20,5.),course.distance,course.origin,
                    course.resolution,occupied,course.vehicle)
