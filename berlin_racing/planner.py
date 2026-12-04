@@ -21,13 +21,15 @@ OFFSETS = np.arange(-23, 24) * CELL
 MOVES = np.arange(-3, 4)
 HORIZON = 49
 
-# recovery_clearance 함수는 Kimwoo666 담당
+# recovery_clearance 함수는 Kimwoo666 담당 (앞끝 nose 수정: 이석규)
 @njit(cache=True)
-def recovery_clearance(x, y, yaw, walls, occupied, origin, resolution, half_length, half_width):
-    """Check the rectangular footprint for a low-speed forward manoeuvre."""
+def recovery_clearance(x, y, yaw, walls, occupied, origin, resolution, half_length, half_width,
+                       nose):
+    """Check the rectangular footprint for a low-speed forward manoeuvre.
+    The box runs from -half_length behind the origin to the simulator's collision front (nose)."""
     c, s = math.cos(yaw), math.sin(yaw)
     room = np.inf
-    for front in (-half_length, -.5*half_length, 0., .5*half_length, half_length):
+    for front in (-half_length, -.5*half_length, 0., .5*nose, nose):
         for side in (-half_width, 0., half_width):
             gx = (x + c*front - s*side - origin[0])/resolution-.5
             gy = (y + s*front + c*side - origin[1])/resolution-.5
@@ -42,16 +44,17 @@ def recovery_clearance(x, y, yaw, walls, occupied, origin, resolution, half_leng
         dx, dy = ox-x, oy-y
         if dx*dx+dy*dy > 2.:
             continue
-        a, b = abs(c*dx+s*dy)-half_length, abs(-s*dx+c*dy)-half_width
+        along = c*dx+s*dy
+        a, b = max(along-nose, -half_length-along), abs(-s*dx+c*dy)-half_width
         gap = math.hypot(max(a,0.), max(b,0.)) + min(max(a,b),0.) - radius
         room = min(room, gap)
     return room
 
 
-# forward_recovery 함수는 Kimwoo666 담당
+# forward_recovery 함수는 Kimwoo666 담당 (nose 인자 추가: 이석규)
 @njit(cache=True)
 def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resolution,
-                     half_length, half_width, max_curve):
+                     half_length, half_width, max_curve, nose):
     """Search a short forward-only path starting at the estimated vehicle pose."""
     width, depth, step = 20, 24, .10
     bends = (-max_curve, -.5*max_curve, 0., .5*max_curve, max_curve)
@@ -63,7 +66,7 @@ def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resoluti
     best_depth = 0
     best_slot = 0
     initial = recovery_clearance(xy[0],xy[1],yaw,walls,occupied,origin,resolution,
-                                 half_length, half_width)
+                                 half_length, half_width, nose)
     if initial < .008:
         return np.empty((0,3))
     # When starting tight, only leave along a swept path that preserves
@@ -83,10 +86,10 @@ def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resoluti
                 hx = x + .5*step*math.cos(angle+.25*turn)
                 hy = y + .5*step*math.sin(angle+.25*turn)
                 first = recovery_clearance(hx,hy,angle+.5*turn,walls,occupied,
-                                           origin,resolution,half_length,half_width)
+                                           origin,resolution,half_length,half_width,nose)
                 nx, ny, end = x+step*math.cos(angle+.5*turn), y+step*math.sin(angle+.5*turn), angle+turn
                 room = recovery_clearance(nx,ny,end,walls,occupied,origin,resolution,
-                                          half_length,half_width)
+                                          half_length,half_width,nose)
                 if min(first,room) < minimum:
                     continue
                 station = np.argmin((center[:,0]-nx)**2+(center[:,1]-ny)**2)
@@ -133,14 +136,16 @@ def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resoluti
             best_slot = parents[level,best_slot]
     return path
 
-# box_clear 함수는 Kimwoo666 담당
+# box_clear 함수는 Kimwoo666 담당 (앞 원 추가: 이석규)
 @njit(cache=True)
 def box_clear(x, y, yaw, distance, obstacles, ox, oy, resolution,
               wall_floor=.166, obstacle_floor=.158):
-    # Three overlapping circles cover the vehicle's full rectangular footprint.
+    # Overlapping circles cover the vehicle's full rectangular footprint. The circle at .32 m
+    # covers the simulator's collision-box front (.435 m) and its corners (.154 m from the centre),
+    # so the planner no longer hands over paths the controller must refuse in tight corners.
     cosine, sine = math.cos(yaw), math.sin(yaw)
     cost = 0.0
-    for advance in (-.20, 0., .20):
+    for advance in (-.20, 0., .20, .32):
         px, py = x + advance * cosine, y + advance * sine
         gx = (px - ox) / resolution - .5
         gy = (py - oy) / resolution - .5
@@ -516,7 +521,8 @@ class LocalPlanner(MotionNode):
             curve_limit = .94*math.tan(min(-vehicle[8],vehicle[9]))/(vehicle[3]+vehicle[4])
             escape = forward_recovery(xy,yaw,reference_xy,reference_yaw,course.wall_field,
                                       occupied,course.origin,course.resolution,
-                                      course.half_length,course.half_width,curve_limit)
+                                      course.half_length,course.half_width,curve_limit,
+                                      course.nose)
             if len(escape):
                 path, heading = escape[:,:2].copy(), escape[:,2]
                 arc = .10*np.arange(len(path))
@@ -619,4 +625,4 @@ def warmup(course):
     refine_offsets(np.zeros(4),np.full(4,-.2),np.full(4,.2),np.zeros(4),0.)
     heading = np.zeros(len(center))
     forward_recovery(center[0],0.,center,heading,course.wall_field,occupied,*map_args,
-                     course.half_length,course.half_width,1.25)
+                     course.half_length,course.half_width,1.25,course.nose)
