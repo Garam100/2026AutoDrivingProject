@@ -70,10 +70,11 @@ python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR" --node planner --node cont
 
 ## 속도 제한과 정지 탈출 (이석규)
 
-`controller.py`의 마지막 단계에서 속도 명령을 두 제한 중 낮은 값으로 자른다.
+`controller.py`의 마지막 단계에서 속도 명령을 아래 제한 중 가장 낮은 값으로 자른다.
 
 - `grip_speed_limit`: 타이어 마찰, 앞 경로 곡률, 현재 조향각, 가속 경사로 정한 제한
 - `sight_speed_limit`: LiDAR로 보이는 경로 안에서 멈출 수 있는 속도로 정한 제한
+- `wall_pass_limit`: 앞 6 m 경로가 벽에서 0.40 m 안쪽으로 지나면 그 지점에서 2.6 m/s가 되도록 미리 감속(레이싱라인은 벽에서 0.44 m 이상이라 장애물 회피 경로에만 걸린다)
 
 앞으로 갈 수 없는 정지 상태에서는 다음 순서로 빠져나온다.
 
@@ -85,7 +86,7 @@ python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR" --node planner --node cont
 
 차체 앞끝은 시뮬레이터 충돌 박스와 같은 0.435 m(레이저 0.27 m + (lf+lr)/2)로 검사한다. 앞 8 m에 장애물이 없으면 `sight_speed_limit`의 검사 범위를 8 m로 고정해 직선에서 가속을 늦추지 않는다.
 
-현재 브랜치 코드(후진 제거본): 기존 10조건 7/10 완주·충돌 0(나머지 3조건은 급코너 출구 정지), 새 seed 10조건 10/10 완주·충돌 0(시뮬레이션, 각 조건 한 회). 자세한 내용은 아래 문서 2.2절.
+현재 브랜치 코드(후진 제거 + 벽 근접 감속): 20조건(기존 10 + 새 seed 10) × 10랩에서 충돌 0, 18/20 완주(시뮬레이션, 각 조건 한 회). 자세한 내용은 아래 문서 2.3절.
 
 시험 결과와 비교는 [`docs/lsk_berlin_speed_results.md`](../docs/lsk_berlin_speed_results.md)에 있다.
 
