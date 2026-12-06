@@ -387,6 +387,23 @@ def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvatu
     return min(requested, entry_limit, turn_limit, max(1., last_requested, speed+1.9)+9.5*dt)
 
 
+# wall_pass_limit 함수는 이석규 담당
+def wall_pass_limit(path, travel, distance, origin, resolution, cap=2.6, near=.40, horizon=6.):
+    """Speed cap for path points that pass a wall closer than near (path centre to wall).
+    The raceline keeps at least .44 m from every wall, so this only acts on avoidance paths that
+    squeeze past a wall: there a few centimetres of pose error at 3.4-3.9 m/s touched the wall, and
+    a hard stop at 6 m/s about .4 m from the wall spun the car into it (hairpin entry).
+    Braking toward the cap assumes the original 3 m/s^2."""
+    inside = travel <= horizon
+    cells = np.rint((path[inside]-origin)/resolution-.5).astype(np.int64)
+    cells[:, 0] = np.clip(cells[:, 0], 0, distance.shape[1]-1)
+    cells[:, 1] = np.clip(cells[:, 1], 0, distance.shape[0]-1)
+    close = distance[cells[:, 1], cells[:, 0]] < near
+    if not close.any():
+        return math.inf
+    return float(np.min(np.sqrt(cap*cap + 6.*travel[inside][close])))
+
+
 # sight_speed_limit 함수는 이석규 담당
 def sight_speed_limit(path, travel, xy, yaw, speed, angle_min, angle_step, ranges,
                       decel=8., margin=.9, floor=2., obstacle_near=True):
@@ -852,6 +869,9 @@ class RaceController(MotionNode):
                 requested = min(requested, sight_speed_limit(path[closest:], travel, xy, yaw,
                                                              speed, *self.scan_rays[1:],
                                                              obstacle_near=obstacle_near))
+            course = self.course
+            requested = min(requested, wall_pass_limit(path[closest:], ahead-ahead[0], course.distance,
+                                                       course.origin, course.resolution))
             self.last_steer = steering
             cmd.drive.steering_angle = steering
             cmd.drive.speed = requested
