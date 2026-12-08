@@ -65,6 +65,7 @@ def main():
                   'detector_augmented_frames', tracker.detector_paths, flush=True)
         if 'planner' in nodes:
             local = nodes['planner']
+            print('wall_pulls', local.wall_pulls, flush=True)  # 수정: 이석규
             print('plan_failures', local.plan_failures, 'verified_route_holds',
                   local.verified_route_holds, 'recovery_plans', local.recovery_plans, flush=True)
         if 'controller' in nodes:

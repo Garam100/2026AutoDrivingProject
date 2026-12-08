@@ -310,6 +310,17 @@ def refine_offsets(reference, lower, upper, curvature, length_weight):
     return x
 
 
+# path_wall_gap 함수는 이석규 담당
+def path_wall_gap(path, distance, origin, resolution, horizon=6.):
+    """Smallest wall distance (path centre) over the first horizon metres, read like the controller's
+    wall_pass_limit so the planner can see which paths the controller will slow to 2.6 m/s."""
+    arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+    cells = np.rint((path[arc <= horizon]-origin)/resolution-.5).astype(np.int64)
+    cells[:, 0] = np.clip(cells[:, 0], 0, distance.shape[1]-1)
+    cells[:, 1] = np.clip(cells[:, 1], 0, distance.shape[0]-1)
+    return float(np.min(distance[cells[:, 1], cells[:, 0]]))
+
+
 # path_seconds 함수는 Kimwoo666 담당
 @njit(cache=True)
 def path_seconds(distances,speed,initial_speed):
@@ -334,6 +345,7 @@ class LocalPlanner(MotionNode):
         self.recovery_plans = 0
         self.recovering = False
         self.smooth_offset_paths = self.faster_path_updates = self.wider_turn_updates = 0
+        self.wall_pulls = 0  # 이석규: wall_pulled count
         self.path = self.create_publisher(WpntArray, PATH_TOPIC, 3)
         self.create_subscription(LaserScan, '/scan', self.read_scan, qos_profile_sensor_data)
         self.create_timer(.02, self.tick)
@@ -538,6 +550,12 @@ class LocalPlanner(MotionNode):
             self.plan_failures += 1
             self.retain_checked_route(xy,yaw,speed_now,occupied,now)
             return
+        # Open road only: while passing obstacles the selected avoidance path is kept (수정: 이석규).
+        open_road = not obstacles.size or float(np.min(np.linalg.norm(
+            selected[2][:,None,:]-obstacles[None,:,:2], axis=2))) > 1.5
+        if (open_road and not narrow_route and not self.recovering and speed_now > 2.
+                and len(selected[0]) == HORIZON):
+            selected = self.wall_pulled(selected, s, progress, planning_occupied)
         offsets, dense, path, heading = selected
         progress = progress[:len(offsets)]
         _,yaw_fit,curvature,speed = self.profile(
@@ -549,6 +567,31 @@ class LocalPlanner(MotionNode):
         self.route = progress, offsets, path, yaw_fit, curvature, speed
         self.recovering = False
         self.last_valid_plan = now
+
+    # wall_pulled 함수는 이석규 담당
+    def wall_pulled(self, selected, s, progress, occupied):
+        """The lattice search prefers short paths, so in some laps it cuts a bend apex to within .40 m
+        of the wall, where the controller's wall_pass_limit caps the speed at 2.6 m/s. Pull the lateral
+        offsets toward the raceline (offset 0) and keep the first pull that passes plan_clear with the
+        smooth-path floors and stays .40 m from the walls; otherwise keep the selected path."""
+        course = self.course
+        offsets, dense, path, _ = selected
+        if path_wall_gap(path, course.distance, course.origin, course.resolution) >= .40:
+            return selected
+        knots = progress[:len(offsets)]
+        for scale in (0., .5):
+            shape = offsets*scale
+            shape[0] = offsets[0]
+            lateral = CubicSpline(knots-s, shape, bc_type='natural')(dense)
+            option = course.position(s+dense, lateral)
+            direction = np.gradient(option, axis=0)
+            angle = np.arctan2(direction[:,1], direction[:,0])
+            if (path_wall_gap(option, course.distance, course.origin, course.resolution) >= .40
+                    and plan_clear(option[:,0].copy(), option[:,1].copy(), angle, course.distance,
+                                   occupied, course.origin, course.resolution, .200, .183)):
+                self.wall_pulls += 1
+                return shape, dense, option, angle
+        return selected
 
     # retain_checked_route 함수는 Kimwoo666 담당
     def retain_checked_route(self, xy, yaw, speed, occupied, now):
