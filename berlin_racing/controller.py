@@ -359,8 +359,31 @@ def paired_command(state, previous_steer, previous_speed, steering, requested, f
     return best_steer,best_speed
 
 
+# stable_braking 함수는 이석규 담당
+def stable_braking(speed, vehicle):
+    """Strongest braking (m/s^2, positive) at which the simulator's single-track model keeps a damped yaw
+    response at this speed. Braking moves load from the rear to the front axle; the lateral dynamics
+    (yaw rate, slip) stay stable while mu*L*F*R/v^2 > lf*F - lr*R with F = C_Sf*(g*lr + a*h) and
+    R = C_Sr*(g*lf - a*h). Beyond that a car with turned wheels spins."""
+    mu, cf, cr, lf, lr, height = vehicle[:6]
+    def damped(braking):
+        front, rear = cf*(9.81*lr+braking*height), cr*(9.81*lf-braking*height)
+        return mu*(lf+lr)*front*rear/max(speed*speed, .01) > lf*front-lr*rear
+    low, high = 0., vehicle[13]
+    if damped(high):
+        return high
+    for _ in range(12):
+        middle = .5*(low+high)
+        if damped(middle):
+            low = middle
+        else:
+            high = middle
+    return low
+
+
 # grip_speed_limit 함수는 이석규 담당
-def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvature, ahead, obstacle_distance):
+def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvature, ahead, obstacle_distance,
+                     vehicle=None):
     """Final speed cap from tyre grip, path curvature and an acceleration ramp.
     - Open bends use .95 of the grip; bends near the steering lock (curvature .85 -> 1.05 1/m)
       fall back to .58, leaving room to correct.
@@ -387,6 +410,13 @@ def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvatu
     steer_curve = max(.06, min(steer_curve, max(relief*steer_curve, 1.15*near_road)))
     turn_limit = math.sqrt((.95+extra-extra*min(max((steer_curve-.45)/.3, 0.), 1.)
                             -.37*min(max((steer_curve-.85)/.2, 0.), 1.))*grip/steer_curve)
+    if vehicle is not None:
+        # The steering angle of one tick must not become saturated braking with the wheels turned: the
+        # steering cap slows the car only as fast as the yaw response stays damped, with a margin that
+        # grows with speed (수정: 이석규).
+        stable = stable_braking(speed, vehicle)
+        allowed = max(1., stable-.3*(vehicle[13]-stable))
+        turn_limit = max(turn_limit, speed-allowed*(-vehicle[14])/(10.*vehicle[13]))
     return min(requested, entry_limit, turn_limit, max(1., last_requested, speed+1.9)+9.5*dt)
 
 
@@ -864,7 +894,14 @@ class RaceController(MotionNode):
             # predictive checks (grip_speed_limit).
             requested = grip_speed_limit(requested, speed, steering, dt, self.last_requested,
                                          self.course.vehicle[0], curvature[closest:], ahead,
-                                         obstacle_distance[closest:])
+                                         obstacle_distance[closest:], self.course.vehicle)
+            if speed > 4.5 and now-self.last_clearance_brake > .16:
+                # Outside clearance brakes the command slows the car no faster than its yaw can
+                # follow: the simulator brakes at full force for any command .5 m/s under the
+                # speed, and full braking above 5 m/s unloads the rear axle (수정: 이석규).
+                vehicle = self.course.vehicle
+                braking = min(vehicle[13], stable_braking(speed, vehicle)+1.5)
+                requested = max(requested, speed-braking*(-vehicle[14])/(10.*vehicle[13]))
             if self.scan_rays is not None and now-self.scan_rays[0] < .15:
                 travel = ahead-ahead[0]
                 obstacle_near = bool(np.min(obstacle_distance[closest:][travel <= 8.]) < 1.2)
