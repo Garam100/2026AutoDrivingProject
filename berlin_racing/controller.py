@@ -980,7 +980,7 @@ class RaceController(MotionNode):
                 command_time-.018-stamp,now-received,speed,cmd.drive.speed))
 
 
-# warmup 함수는 Kimwoo666 담당
+# warmup 함수는 Kimwoo666 담당 (수정: 이석규)
 def warmup(course):
     state = vehicle_state(0., 0., 0., 4., 0., 0., course.vehicle, 0.)
     path = np.column_stack((np.linspace(0., 3., 20), np.zeros(20)))
@@ -997,3 +997,10 @@ def warmup(course):
     paired_command(state,0.,4.,0.,4.,4.5,-.06,.06,.2,path,np.linspace(0.,3.,20),
                    np.zeros(20),np.full(20,5.),course.distance,course.origin,
                    course.resolution,occupied,course.vehicle)
+    # The standing start calls three of these with other argument lists. Compiled here, the first start
+    # no longer blocks the executor: .7 s with a filled numba cache, 11 s with an empty one, after which
+    # the car left the track (results f54_a) (수정: 이석규).
+    still = vehicle_state(0., 0., 0., 0., 0., 0., course.vehicle)
+    footprint_margin(still, course.distance, course.origin, course.resolution, occupied, True)
+    body_forecast(0., 0., 0., 0., 0., 0., 0., .5, course.distance, course.origin,
+                  course.resolution, occupied, course.vehicle, 0., np.nan, True)
