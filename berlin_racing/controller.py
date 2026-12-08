@@ -720,6 +720,13 @@ class RaceController(MotionNode):
             maximum_steer = min(left,prior+.064)
             steering = float(np.clip(steer, minimum_steer, maximum_steer))
             goal = float(np.interp(.22*speed, ahead-ahead[0], target[closest:]))
+            # The wall-pass cap joins the speed goal before the steering is chosen: the steering forecast
+            # and the clearance checks then see the braking it causes. Applied only at the end, a cap that
+            # appeared at 5.6 m/s in a bend met a steering picked for constant speed and spun the car
+            # (results r51c_s2059_o5, lattice_pp/loop59.py) (수정: 이석규).
+            wall_limit = wall_pass_limit(path[closest:], ahead-ahead[0], self.course.distance,
+                                         self.course.origin, self.course.resolution)
+            goal = min(goal, wall_limit)
             route_yaw = float(np.interp(distance[closest]+.16, distance, heading))
             heading_error = abs(math.remainder(route_yaw-yaw, math.tau))
             normal = np.array([-math.sin(route_yaw), math.cos(route_yaw)])
@@ -959,9 +966,7 @@ class RaceController(MotionNode):
                 requested = min(requested, sight_speed_limit(path[closest:], travel, xy, yaw,
                                                              speed, *self.scan_rays[1:],
                                                              obstacle_near=obstacle_near))
-            course = self.course
-            requested = min(requested, wall_pass_limit(path[closest:], ahead-ahead[0], course.distance,
-                                                       course.origin, course.resolution))
+            requested = min(requested, wall_limit)  # the later stages may not lift the command above the cap
             self.last_steer = steering
             cmd.drive.steering_angle = steering
             cmd.drive.speed = requested
