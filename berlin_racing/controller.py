@@ -499,6 +499,20 @@ def forward_clear(points, age, speed, rate, steering, next_steering, next_speed,
     return True
 
 
+# fused_speed 함수는 이석규 담당
+def fused_speed(estimate, command, dt, vehicle):
+    """Speed after dt under a speed command: the simulator's speed loop (the gains of its pid and its
+    acceleration limits), written out so that no compiled function is first called while driving."""
+    top, low, switch = vehicle[13], vehicle[14], vehicle[12]
+    steps = max(1, int(round(dt/.01)))
+    for _ in range(steps):
+        scale = 10. if estimate > 0. else 2.
+        gain = scale*top/vehicle[15] if command > estimate else scale*top/-low
+        ceiling = top*switch/estimate if estimate > switch else top
+        estimate = max(estimate+dt/steps*min(max(gain*(command-estimate), -top), ceiling), 0.)
+    return estimate
+
+
 class RaceController(MotionNode):
     # __init__ 함수는 Kimwoo666 담당 (수정: 이석규)
     def __init__(self, course, team_obstacles=False):
@@ -514,6 +528,11 @@ class RaceController(MotionNode):
         self.last_clearance_brake = -math.inf
         self.scan_cloud = self.near_scan = self.scan_rays = None
         self.steering_commands = deque([(-math.inf, 0.)], maxlen=64)
+        self.speed_estimate = None  # (수정: 이석규) observed_speed state
+        self.speed_history = deque(maxlen=32)
+        self.speed_stamp = 0.
+        self.speed_misses = 0
+        self.speed_moment = 0.
         self.actuator_stamp = None
         self.actuator_angle = 0.
         self.actuator_updates = 0
@@ -607,6 +626,37 @@ class RaceController(MotionNode):
             .27+depths[near]*np.cos(angles[near]),depths[near]*np.sin(angles[near]))))
 
     # tick 함수는 Kimwoo666 담당 (수정: 이석규)
+    # observed_speed 함수는 이석규 담당
+    def observed_speed(self, measured, stamp):
+        """Speed for this tick. The odometry speed (LiDAR speed through the EKF) is late, jumps between
+        updates and at times reads 2-3 m/s low for a few updates, while the simulator's speed loop acts on
+        command minus real speed. The estimate follows that speed loop under the command sent on the
+        previous tick and is pulled toward each new odometry value, compared with the estimate of the
+        moment that value describes; one update moves it by at most the weight x .5 m/s. It restarts from
+        the odometry value after a gap of .5 s or when 25 updates in a row disagree by over 1.5 m/s."""
+        estimate, moment = self.speed_estimate, time.time()
+        elapsed = moment-self.speed_moment
+        self.speed_moment = moment
+        if estimate is None or not 0. <= elapsed < .5:
+            estimate = measured
+            self.speed_history.clear()
+        else:
+            estimate = fused_speed(estimate, self.last_requested, elapsed, self.course.vehicle)
+            if stamp != self.speed_stamp:
+                past = next((value for at, value in reversed(self.speed_history) if at <= stamp-0.08),
+                            estimate)
+                error = measured-past
+                self.speed_misses = self.speed_misses+1 if abs(error) > 1.5 else 0
+                if self.speed_misses >= 25:
+                    estimate = measured
+                    self.speed_history.clear()
+                else:
+                    estimate += 0.03*min(max(error, -.5), .5)
+        self.speed_stamp = stamp
+        self.speed_history.append((moment, estimate))
+        self.speed_estimate = estimate
+        return estimate
+
     def tick(self):
         now = time.monotonic()
         if self.pose is None or not self.last_scan:
@@ -615,6 +665,7 @@ class RaceController(MotionNode):
         self.last_tick = now
         command_time = time.time() + .018
         xy, yaw, speed, yaw_rate, stamp, received = self.predict_pose(now, command_time)
+        speed = self.observed_speed(speed, stamp)
         slip = self.slip if speed > 2.5 and 0. <= command_time-stamp < .095 else np.nan
         cmd = AckermannDriveStamped()
         cmd.header.frame_id = 'base_link'
