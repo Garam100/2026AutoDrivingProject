@@ -377,7 +377,10 @@ def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvatu
     extra = .15*free
     share = (.95+extra-extra*np.clip((road_curve-.45)/.3, 0., 1.)
              -.37*np.clip((road_curve-.85)/.2, 0., 1.))
-    entry_limit = math.sqrt(float(np.min(share*grip/road_curve + 6.*brake_distance)))
+    # Brake into bends at 4.5 m/s^2 only when no tracked obstacle lies within 1.5 m of the next 10 m
+    # of path; near obstacles keep 3 m/s^2, where faster entries ended in emergency stops (수정: 이석규).
+    open_road = float(np.clip((float(np.min(obstacle_distance[travel <= 10.]))-1.)/.5, 0., 1.))
+    entry_limit = math.sqrt(float(np.min(share*grip/road_curve + (6.+3.*open_road)*brake_distance)))
     steer_curve = max(abs(math.tan(steering))/WHEELBASE, .06)
     near_road = float(np.max(road_curve[travel <= max(.3*speed, .5)]))
     relief = 1.-.30*free
@@ -391,8 +394,7 @@ def grip_speed_limit(requested, speed, steering, dt, last_requested, mu, curvatu
 def wall_pass_limit(path, travel, distance, origin, resolution, cap=2.6, near=.40, horizon=6.):
     """Speed cap for path points that pass a wall closer than near (path centre to wall).
     The raceline keeps at least .44 m from every wall, so this only acts on avoidance paths that
-    squeeze past a wall: there a few centimetres of pose error at 3.4-3.9 m/s touched the wall, and
-    a hard stop at 6 m/s about .4 m from the wall spun the car into it (hairpin entry).
+    squeeze past a wall, where a few centimetres of pose error at 3.4-3.9 m/s touched the wall.
     Braking toward the cap assumes the original 3 m/s^2."""
     inside = travel <= horizon
     cells = np.rint((path[inside]-origin)/resolution-.5).astype(np.int64)
