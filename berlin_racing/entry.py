@@ -1,7 +1,10 @@
-"""Run all Berlin nodes together, or select only the nodes owned by this team."""
+"""Run the Berlin nodes, one process each, or only the nodes selected with --node in one process."""
 import argparse
 from pathlib import Path
 import signal
+import subprocess
+import sys
+import time
 
 import numpy as np
 import rclpy
@@ -14,7 +17,29 @@ from .motion import Course
 from .perception import ObstacleTracker
 
 
-# main 함수는 Kimwoo666 담당
+# run_separately 함수는 이석규 담당
+def run_separately():
+    """Start this program once per node and wait. In one process the three nodes share one executor
+    thread: each plan (17-35 ms, ten a second) holds back the controller's 20 ms tick, the command
+    interval reached 40-90 ms (p95 37-72 ms against 20 ms with one process per node) and the car spun
+    in a slalom where the gaps piled up (results f55_b, f55_c against u55_*)."""
+    children = [subprocess.Popen([sys.executable, sys.argv[0], '--node', role, *sys.argv[1:]])
+                for role in ('tracker', 'planner', 'controller')]
+    stopping = []
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, lambda *_: stopping.append(True))
+    try:
+        while not stopping and all(child.poll() is None for child in children):
+            time.sleep(.2)
+    finally:  # one node gone or a stop request: the others stop too, each printing its summary
+        for child in children:
+            if child.poll() is None:
+                child.send_signal(signal.SIGINT)
+        for child in children:
+            child.wait()
+
+
+# main 함수는 Kimwoo666 담당 (수정: 이석규)
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('map_directory', type=Path)
@@ -25,6 +50,8 @@ def main():
     roles = set(args.node or ('tracker', 'planner', 'controller'))
     if 'tracker' in roles and args.team_obstacles:
         parser.error('--team-obstacles requires running without our tracker')
+    if args.node is None:  # all three nodes: one process each; a --node list still shares one process
+        return run_separately()
 
     course = Course(args.map_directory)
     if 'planner' in roles:
