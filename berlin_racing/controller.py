@@ -528,6 +528,8 @@ class RaceController(MotionNode):
         self.last_clearance_brake = -math.inf
         self.scan_cloud = self.near_scan = self.scan_rays = None
         self.steering_commands = deque([(-math.inf, 0.)], maxlen=64)
+        self.steer_history = deque(maxlen=32)  # (수정: 이석규) (command time, steering estimate) per tick
+        self.rolled_updates = 0
         self.speed_estimate = None  # (수정: 이석규) observed_speed state
         self.speed_history = deque(maxlen=32)
         self.speed_stamp = 0.
@@ -578,6 +580,49 @@ class RaceController(MotionNode):
         elif self.pose is None or speed <= 1.8 or stamp < self.pose[4] or stamp-self.pose[4] > .075:
             self.slip = 0.
         self.pose = (xy, yaw, speed, rate, stamp, received)
+
+    # rolled_state 함수는 이석규 담당
+    def rolled_state(self, command_time, xy, yaw, speed, steer, slip):
+        """Vehicle state at the command time for the steering forecast, from the simulator's vehicle model.
+        The odometry is 50-90 ms old when it is used. predict_pose extrapolates the pose at a constant yaw
+        rate, and yaw rate and slip stay those of the stamp, so a forecast started there corrects rotation
+        that the steering sent since has already changed: in long bends the steering flipped between the
+        candidates at ~3 Hz (lattice_pp/weave.py, loopsim.py). The stamped measurement is stepped through
+        the model with the steering commands sent since, over the time predict_pose extrapolates and at
+        the same speed; xy and yaw are the extrapolated pose plus the difference. None when the
+        measurement is too old or the steering at its stamp is unknown."""
+        raw_xy, raw_yaw, measured, rate, stamp, _ = self.pose
+        age = command_time-stamp
+        start = next(((moment, value) for moment, value in reversed(self.steer_history)
+                      if moment <= stamp), None)
+        if not .02 <= age <= .12 or start is None or stamp-start[0] > .06:
+            return None
+        # The yaw rate of an odometry message is 15 ms newer than its stamped pose (lattice_pp/odolag.py
+        # against the simulator's true motion): the pose is first carried to that moment.
+        lead = .015
+        steps = int(round((min(age, .085)-lead)/FORECAST_STEP))
+        if steps < 1:
+            return None
+        vehicle = self.course.vehicle
+        middle = raw_yaw+rate*lead*.5
+        # The model starts at the speed estimate of that moment (the odometry speed is ~100 ms old) and
+        # follows the speed command like the car: braking and its load transfer are part of the roll.
+        initial = next((value for at, value in reversed(self.speed_history) if at <= stamp+lead), speed)
+        begin = raw_xy+initial*lead*np.array([math.cos(middle), math.sin(middle)])
+        state = vehicle_state(begin[0], begin[1], raw_yaw+rate*lead, initial, rate,
+                              self.actuated_steer(start[0], stamp+lead, start[1]), vehicle, slip)
+        delay = STEERING_BUFFER_STEPS*FORECAST_STEP
+        for step in range(steps):
+            deadline = stamp+lead+step*FORECAST_STEP-delay
+            target = next((value for moment, value in reversed(self.steering_commands)
+                           if moment <= deadline), 0.)
+            state = vehicle_step(state, float(target), float(self.last_requested), vehicle, FORECAST_STEP)
+        span = lead+steps*FORECAST_STEP
+        middle = raw_yaw+rate*span*.5
+        state[:2] += xy-(raw_xy+measured*span*np.array([math.cos(middle), math.sin(middle)]))
+        state[4] += yaw-(raw_yaw+rate*span)
+        state[2], state[3] = steer, speed
+        return state
 
     # actuated_steer 함수는 Kimwoo666 담당
     def actuated_steer(self, start, end, angle):
@@ -705,6 +750,7 @@ class RaceController(MotionNode):
                 if abs(estimate-previous_steer) < .115:
                     actual_steer = estimate
                     self.actuator_differences.append(abs(actual_steer-previous_steer))
+            self.steer_history.append((command_time, actual_steer))  # (수정: 이석규)
             # The car must actually finish braking before large steering can be applied.
             steering_demand = np.clip(steer, -.414, .414)
             grip_angle = math.atan(WHEELBASE*10.4*(1.+.008*speed**2)/max(speed**2,.5))
@@ -787,6 +833,11 @@ class RaceController(MotionNode):
                     and now-self.last_clearance_brake > .20):
                 observed = vehicle_state(*xy, yaw, speed, yaw_rate, actual_steer,
                                          self.course.vehicle, slip)
+                # The forecast starts from the state at the command time (수정: 이석규).
+                rolled = self.rolled_state(command_time, xy, yaw, speed, actual_steer, slip)
+                if rolled is not None:
+                    observed = rolled
+                    self.rolled_updates += 1
                 end = min(len(path), closest+42)
                 predictive = tracking_steer(
                     observed, steering, minimum_steer, maximum_steer, requested,
@@ -985,6 +1036,7 @@ def warmup(course):
     state = vehicle_state(0., 0., 0., 4., 0., 0., course.vehicle, 0.)
     path = np.column_stack((np.linspace(0., 3., 20), np.zeros(20)))
     steer_actuator_step(0., .08, *course.vehicle[8:12])
+    vehicle_step(state, 0., 4., course.vehicle, FORECAST_STEP)  # rolled_state calls it directly (수정: 이석규)
     tracking_steer(state, 0., -.064, .064, 4., path, np.zeros(20), course.vehicle, 0.)
     forward_clear(np.zeros((0, 2)), .04, .2, 0., 0., 0., .5, course.vehicle,course.pullaway_nose)
     occupied = np.zeros((0, 3))
