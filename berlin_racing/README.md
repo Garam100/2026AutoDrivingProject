@@ -54,6 +54,8 @@ ros2 launch race_manager race_manager_launch.xml \
 python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR"
 ```
 
+`--node` 없이 실행하면 추적기·플래너·제어기를 각각 별도 프로세스로 띄운다(제어 주기 20 ms를 지키기 위함, 이석규). Ctrl+C 한 번으로 셋 다 끝난다. `--node`를 지정하면 지정한 노드만 한 프로세스에서 돈다.
+
 ## 팀 코드 연결
 
 팀 제어기를 사용할 때는 우리 추적기와 플래너만 실행한다.
@@ -75,6 +77,11 @@ python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR" --node planner --node cont
 - `grip_speed_limit`: 타이어 마찰, 앞 경로 곡률, 현재 조향각, 가속 경사로 정한 제한
 - `sight_speed_limit`: LiDAR로 보이는 경로 안에서 멈출 수 있는 속도로 정한 제한
 - `wall_pass_limit`: 앞 6 m 경로가 벽에서 0.40 m 안쪽으로 지나면 그 지점에서 2.6 m/s가 되도록 미리 감속(레이싱라인은 벽에서 0.44 m 이상이라 장애물 회피 경로에만 걸린다)
+- `stable_braking`: 여유 제동(차체 예측·비상 탐색)이 아닌 감속은 속도별 요 안정 한계 + 1.5 m/s²까지만 쓴다(5 m/s 넘는 속도에서 조향 중 최대 제동으로 스핀하던 문제)
+
+제어기가 쓰는 현재 속도는 `observed_speed`(속도 관측기)가 만든다. 보낸 속도 명령으로 시뮬레이터 속도 루프를 적분하고(`fused_speed`) `/car_state/odom` 속도로 천천히 보정한다. 입력은 `/car_state/odom`과 자기 명령뿐이고 GT는 쓰지 않는다.
+
+플래너 `wall_pulled`는 장애물이 없는 구간에서 벽 0.40 m 안으로 들어가는 경로를 레이싱라인 쪽으로 당긴다.
 
 앞으로 갈 수 없는 정지 상태에서는 다음 순서로 빠져나온다.
 
@@ -86,7 +93,7 @@ python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR" --node planner --node cont
 
 차체 앞끝은 시뮬레이터 충돌 박스와 같은 0.435 m(레이저 0.27 m + (lf+lr)/2)로 검사한다. 앞 8 m에 장애물이 없으면 `sight_speed_limit`의 검사 범위를 8 m로 고정해 직선에서 가속을 늦추지 않는다.
 
-현재 브랜치 코드(후진 제거 + 벽 근접 감속): 20조건(기존 10 + 새 seed 10) × 10랩에서 충돌 0, 18/20 완주(시뮬레이션, 각 조건 한 회). 자세한 내용은 아래 문서 2.3절.
+현재 코드(2026-12-08): seed 2051~2070 20조건 × 10랩에서 충돌 0, 20/20 완주, 평균 10.59초, 최고 랩 9.15초(시뮬레이션, 각 조건 한 회). 헤어핀 출구 시케인 배치(seed 2072/3, 2080/5, 2083/5)에서는 충돌 없이 멈춘다. 자세한 내용은 아래 문서 2.4절.
 
 시험 결과와 비교는 [`docs/lsk_berlin_speed_results.md`](../docs/lsk_berlin_speed_results.md)에 있다.
 
