@@ -1,5 +1,6 @@
 """Track obstacle footprints from registered LiDAR and official detections."""
 from collections import deque
+from copy import copy
 from dataclasses import dataclass
 import math
 import time
@@ -7,6 +8,7 @@ import time
 from f110_msgs.msg import Obstacle, ObstacleArray
 from geometry_msgs.msg import Point32, PoseStamped
 from nav_msgs.msg import Odometry
+from std_msgs.msg import Header
 import numpy as np
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -15,7 +17,7 @@ from sensor_msgs.msg import ChannelFloat32, LaserScan, PointCloud
 from tf2_msgs.msg import TFMessage
 
 from .motion import odometry
-from .topics import FOOTPRINT_TOPIC, OBSTACLE_TOPIC, WALL_FIX_TOPIC
+from .topics import FOOTPRINT_TOPIC, OBSTACLE_TOPIC, PF_DETECTIONS_TOPIC, PF_SCAN_TOPIC, WALL_FIX_TOPIC
 
 
 @dataclass
@@ -138,9 +140,10 @@ class ObstacleTracker(Node):
         self.wall_fix = self.create_publisher(PoseStamped, WALL_FIX_TOPIC, 3)
         self.obstacles = self.create_publisher(ObstacleArray, OBSTACLE_TOPIC, 3)
         self.footprints = self.create_publisher(PointCloud, FOOTPRINT_TOPIC, 3)
+        self.pf_scan = self.create_publisher(LaserScan, PF_SCAN_TOPIC, 5)
         self.create_subscription(Odometry, '/car_state/odom', self.read_pose, qos_profile_sensor_data)
         self.create_subscription(LaserScan, '/scan', self.read_scan, qos_profile_sensor_data)
-        self.create_subscription(ObstacleArray, '/perception/detection/raw_obstacles',
+        self.create_subscription(ObstacleArray, PF_DETECTIONS_TOPIC,
                                  self.read_detector, qos_profile_sensor_data)
         self.create_subscription(TFMessage, '/tf', self.read_pf_transform, qos_profile_sensor_data)
 
@@ -171,6 +174,10 @@ class ObstacleTracker(Node):
 
     # read_scan 함수는 Kimwoo666 담당
     def read_scan(self, message):
+        # PF publishes map -> laser. The simulator scan frame has its own GT TF chain.
+        detector_scan = copy(message)
+        detector_scan.header = Header(stamp=message.header.stamp, frame_id='laser')
+        self.pf_scan.publish(detector_scan)
         now = time.monotonic()
         if self.pose is None or now-self.last_localization < .048:
             return
@@ -246,7 +253,7 @@ class ObstacleTracker(Node):
 
     # read_detector 함수는 Kimwoo666 담당
     def read_detector(self, message):
-        # These detections come from time-stamped LiDAR and the map/laser TF.
+        # The remapped detector uses only the time-stamped scan in the PF laser frame.
         if self.pose is None or message.header.frame_id != 'map':
             return
         stamp = message.header.stamp.sec+message.header.stamp.nanosec*1.e-9

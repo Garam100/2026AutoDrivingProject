@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 
 import yaml
 
+from .topics import PF_DETECTIONS_TOPIC, PF_SCAN_TOPIC
+
 
 # stage_localization 함수는 Kimwoo666 담당
 def stage_localization(launch, stack, output):
@@ -43,8 +45,23 @@ def stage_localization(launch, stack, output):
     with staged.open('xb') as stream:
         state.write(stream, encoding='utf-8')
     include.set('file', str(staged))
+    (pose_source,) = [arg for arg in include.findall('arg') if arg.get('name') == 'pose_source']
+    pose_source.set('value', 'pf')
 
     return float(bridge['scan_distance_to_base_link'])
+
+
+# stage_detector 함수는 Kimwoo666 담당
+def stage_detector(stack, output):
+    source = stack / 'install/perception_cpp/share/perception_cpp/launch/perception_launch.xml'
+    launch = ET.parse(source)
+    (detector,) = [node for node in launch.getroot().iter('node')
+                   if node.get('pkg') == 'perception_cpp' and node.get('exec') == 'detect']
+    ET.SubElement(detector, 'remap', {'from': '/scan', 'to': PF_SCAN_TOPIC})
+    ET.SubElement(detector, 'remap', {'from': '/perception/detection/raw_obstacles',
+                                    'to': PF_DETECTIONS_TOPIC})
+    with (output / 'pf-detector.launch.xml').open('xb') as stream:
+        launch.write(stream, encoding='utf-8')
 
 
 # main 함수는 Kimwoo666 담당
@@ -60,6 +77,7 @@ def main():
     if any(args.output.iterdir()):
         parser.error('output directory must be empty')
     laser_offset = stage_localization(launch, args.stack, args.output)
+    stage_detector(args.stack, args.output)
     (args.output / 'laser-offset.txt').write_text(f'{laser_offset}\n', encoding='utf-8')
     with (args.output / 'sensor-speed.launch.xml').open('xb') as stream:
         launch.write(stream, encoding='utf-8')

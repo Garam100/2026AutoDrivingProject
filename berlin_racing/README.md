@@ -2,12 +2,12 @@
 
 | 수정할 기능 | 파일 | 주요 ROS2 토픽 |
 |---|---|---|
-| LiDAR 벽 정합, 장애물 범위와 추적 | `perception.py` | `/scan`, `/car_state/odom`, `/perception/detection/raw_obstacles` → `/perception/obstacles` |
+| LiDAR 벽 정합, 장애물 범위와 추적 | `perception.py` | `/scan`, `/car_state/odom`, `/berlin/pf_raw_obstacles` → `/perception/obstacles` |
 | DP 회피 경로와 목표 속도 계산 | `planner.py` | 차량 상태와 장애물 → `/local_waypoints` |
 | PP 조향, 속도 보정, 안전 검사 | `controller.py` | `/local_waypoints`, 차량 상태와 LiDAR → `/drive` |
 | 지도와 위치 예측 공통 코드 | `motion.py` | `/car_state/odom`, `/berlin/wall_fix` |
 
-기본 실행은 세 노드를 한 프로세스에서 돌린다. 노드 사이의 데이터는 ROS2 토픽으로 전달된다. `/berlin/wall_fix`는 벽 정합 결과, `/berlin/obstacle_footprints`는 차체 여유 검사에 쓰는 장애물 중심과 표면이다.
+기본 실행은 세 노드를 별도 프로세스에서 돌린다. 노드 사이의 데이터는 ROS2 토픽으로 전달된다. `/berlin/wall_fix`는 벽 정합 결과, `/berlin/obstacle_footprints`는 차체 여유 검사에 쓰는 장애물 중심과 표면이다.
 
 ## Berlin 시뮬레이션 실행
 
@@ -34,10 +34,10 @@ ros2 launch "$BERLIN_LAUNCH_DIR/sensor-speed.launch.xml" map_name:=berlin pose_s
 python3 sensor_speed_odom.py --laser-offset "$(cat "$BERLIN_LAUNCH_DIR/laser-offset.txt")"
 ```
 
-세 번째 터미널에서 교수님 검출기를 실행한다.
+세 번째 터미널에서 생성한 검출기 실행 설정을 사용한다. 검출기는 추적기가 중계한 LiDAR를 PF의 `laser` 프레임으로 받아 지도에 투영한다.
 
 ```bash
-ros2 launch perception_cpp perception_launch.xml \
+ros2 launch "$BERLIN_LAUNCH_DIR/pf-detector.launch.xml" \
   param_file:="$(ros2 pkg prefix --share stack_master)/config/opponent_tracker_params_cpp.yaml"
 ```
 
