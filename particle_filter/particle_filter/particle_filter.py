@@ -208,10 +208,14 @@ class ParticleFiler(Node):
 
         while not self.map_client.wait_for_service(timeout_sec=1.0):
             self.get_logger().info('Get map service not available, waiting...')
-        req = GetMap.Request()
-        future = self.map_client.call_async(req)
-        rclpy.spin_until_future_complete(self, future)
-        map_msg = future.result().map
+        while True:  # (수정: 이석규) a map_server that is not active yet answers with an empty map
+            future = self.map_client.call_async(GetMap.Request())
+            rclpy.spin_until_future_complete(self, future)
+            map_msg = future.result().map
+            if map_msg.info.resolution > 0.:
+                break
+            self.get_logger().info('Map server not active yet, asking again...')
+            time.sleep(0.5)
         self.map_info = map_msg.info
 
         oMap = range_libc.PyOMap(map_msg)
