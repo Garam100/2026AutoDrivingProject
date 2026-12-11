@@ -312,11 +312,22 @@ class ObstacleTracker(Node):
                 self.cleared_detector_tracks += 1
         self.detector_tracks[:] = kept
 
-    # update_tracks 함수는 Kimwoo666 담당
+    # detector_holds 함수는 이석규 담당
+    def detector_holds(self, track, now):
+        """True for a confirmed scan track that the stock detector still reports (a live detector track
+        within .38 m). Obstacles stand still, and the centre fitted from afar is within 2 cm of the real one;
+        the detector's centre beside the car lies 5-14 cm toward the car and closed gaps the car was
+        already passing through. Such a track stays published past its lifetime, at its own centre."""
+        return track.full_seen and track.count >= 4 and any(
+            other.count >= 3 and now-other.seen < .64 and np.linalg.norm(other.xy-track.xy) <= .38
+            for other in self.detector_tracks)
+
+    # update_tracks 함수는 Kimwoo666 담당 (수정: 이석규)
     def update_tracks(self, observed, laser, now, tracks=None, lifetime=.46):
         if tracks is None:
             tracks = self.tracks
-        tracks[:] = [track for track in tracks if now-track.seen < lifetime]
+        tracks[:] = [track for track in tracks if now-track.seen < lifetime
+                     or (tracks is self.tracks and self.detector_holds(track, now))]
         unmatched = list(tracks)
         for xy, radius, surface, full_seen in observed:
             match = min(unmatched, key=lambda track: np.linalg.norm(track.xy-xy), default=None)
@@ -342,12 +353,13 @@ class ObstacleTracker(Node):
                     match.surface = surface
                     match.surface_at = now
 
-    # publish_tracks 함수는 Kimwoo666 담당
+    # publish_tracks 함수는 Kimwoo666 담당 (수정: 이석규)
     def publish_tracks(self, now):
         xy = self.pose[0]
         tracks = [track for track in self.tracks
                   if track.count >= (2 if track.full_seen else 3)
-                  and now-track.seen < .46 and np.linalg.norm(track.xy-xy) < 13.]
+                  and (now-track.seen < .46 or self.detector_holds(track, now))
+                  and np.linalg.norm(track.xy-xy) < 13.]
         extra = [track for track in self.detector_tracks
                  if track.count >= 3 and now-track.seen < .64
                  and np.linalg.norm(track.xy-xy) < 13.
