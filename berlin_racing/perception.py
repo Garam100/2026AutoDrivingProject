@@ -5,7 +5,7 @@ import math
 import time
 
 from f110_msgs.msg import Obstacle, ObstacleArray
-from geometry_msgs.msg import Point32, PoseStamped
+from geometry_msgs.msg import Point32, PoseStamped, TransformStamped
 from nav_msgs.msg import Odometry
 import numpy as np
 from rclpy.node import Node
@@ -15,7 +15,7 @@ from sensor_msgs.msg import ChannelFloat32, LaserScan, PointCloud
 from tf2_msgs.msg import TFMessage
 
 from .motion import odometry
-from .topics import FOOTPRINT_TOPIC, OBSTACLE_TOPIC, WALL_FIX_TOPIC
+from .topics import DETECTOR_TF_TOPIC, FOOTPRINT_TOPIC, OBSTACLE_TOPIC, WALL_FIX_TOPIC
 
 
 @dataclass
@@ -128,6 +128,8 @@ class ObstacleTracker(Node):
         super().__init__('berlin_obstacle_tracker')
         self.course = course
         self.pose = None
+        self.scan_frame = None  # (수정: 이석규) frame name of /scan, for relay_detector_tf
+        self.detector_tf = self.create_publisher(TFMessage, DETECTOR_TF_TOPIC, 100)  # (수정: 이석규)
         self.tracks, self.detector_tracks = [], []
         self.detector_stamp = -math.inf
         self.next_id = 0
@@ -159,6 +161,22 @@ class ObstacleTracker(Node):
             h = transform.header.stamp
             stamp = h.sec+h.nanosec*1.e-9
             self.pf_scan_times.append((stamp, position.x, position.y, yaw))
+            self.relay_detector_tf(transform, yaw)  # (수정: 이석규)
+
+    # relay_detector_tf 함수는 이석규 담당
+    def relay_detector_tf(self, transform, yaw):
+        """Give the stock detect node the particle filter pose. detect places obstacles on the map with
+        TF map -> <scan frame>; on /tf that transform comes from the simulator's true pose (ground truth).
+        The PF's transform is republished here under the scan's frame name, and detect is started with /tf
+        remapped to this topic, so the PF is its only pose source. The PF's map -> laser transform holds the
+        base link position (the PF subtracts the laser offset), so the .27 m laser offset is added back."""
+        if self.scan_frame is None:
+            return
+        relayed = TransformStamped(header=transform.header, child_frame_id=self.scan_frame)
+        relayed.transform.rotation = transform.transform.rotation
+        relayed.transform.translation.x = transform.transform.translation.x+.27*math.cos(yaw)
+        relayed.transform.translation.y = transform.transform.translation.y+.27*math.sin(yaw)
+        self.detector_tf.publish(TFMessage(transforms=[relayed]))
 
     # scan_pose_stamp 함수는 Kimwoo666 담당
     def scan_pose_stamp(self, xy, yaw, published):
@@ -171,6 +189,7 @@ class ObstacleTracker(Node):
 
     # read_scan 함수는 Kimwoo666 담당
     def read_scan(self, message):
+        self.scan_frame = message.header.frame_id  # (수정: 이석규)
         now = time.monotonic()
         if self.pose is None or now-self.last_localization < .048:
             return
