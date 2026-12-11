@@ -60,6 +60,7 @@ class ParticleFiler(Node):
     This class implements Monte Carlo Localization based on odometry and a laser scanner.
     '''
 
+    # __init__ 함수 (수정: 이석규)
     def __init__(self):
         super().__init__('particle_filter')
 
@@ -200,6 +201,7 @@ class ParticleFiler(Node):
 
         self.get_logger().info('Finished initializing, waiting on messages...')
 
+    # get_omap 함수 (수정: 이석규)
     def get_omap(self):
         '''
         Fetch the occupancy grid map from the map_server instance, and initialize the correct
@@ -282,6 +284,7 @@ class ParticleFiler(Node):
         
         return
 
+    # visualize 함수 (수정: 이석규)
     def visualize(self):
         '''
         Publish various visualization messages.
@@ -339,6 +342,7 @@ class ParticleFiler(Node):
         ls.ranges = ranges.tolist()
         self.pub_fake_scan.publish(ls)
 
+    # lidarCB 함수 (수정: 이석규)
     def lidarCB(self, msg):
         '''
         Initializes reused buffers, and stores the relevant laser scanner data for later use.
@@ -358,6 +362,7 @@ class ParticleFiler(Node):
         self.scan_stamp = msg.header.stamp
         self.lidar_initialized = True
 
+    # odomCB 함수 (수정: 이석규)
     def odomCB(self, msg):
         '''
         Store deltas between consecutive odometry messages in the coordinate space of the car.
@@ -424,6 +429,7 @@ class ParticleFiler(Node):
             self.particles[:,2] = self.inferred_pose[2] + np.random.normal(loc=0.0,scale=0.4,size=self.MAX_PARTICLES)
             self.state_lock.release()
     
+    # clicked_pose 함수 (수정: 이석규)
     def clicked_pose(self, msg):
         '''
         Receive pose messages from RViz and initialize the particle distribution in response.
@@ -467,6 +473,7 @@ class ParticleFiler(Node):
         self.weights[:] = 1.0 / self.MAX_PARTICLES
         self.state_lock.release()
 
+    # precompute_sensor_model 함수 (수정: 이석규)
     def precompute_sensor_model(self):
         '''
         Generate and store a table which represents the sensor model. For each discrete computed
@@ -555,6 +562,7 @@ class ParticleFiler(Node):
         proposal_dist[:,1] += np.random.normal(loc=0.0,scale=self.MOTION_DISPERSION_Y,size=self.MAX_PARTICLES)
         proposal_dist[:,2] += np.random.normal(loc=0.0,scale=self.MOTION_DISPERSION_THETA,size=self.MAX_PARTICLES)
 
+    # sensor_model 함수 (수정: 이석규)
     def sensor_model(self, proposal_dist, obs, weights):
         '''
         This function computes a probablistic weight for each particle in the proposal distribution.
@@ -731,6 +739,7 @@ class ParticleFiler(Node):
         # returns the expected value of the pose given the particle distribution
         return np.dot(self.particles.transpose(), self.weights)
 
+    # update 함수 (수정: 이석규)
     def update(self):
         '''
         Apply the MCL function to update particle filter state. 

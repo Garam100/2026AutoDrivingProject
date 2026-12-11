@@ -123,7 +123,7 @@ def obstacle_surfaces(scan, laser, yaw, course, wall_margin=.12, visible_ends=Fa
 
 
 class ObstacleTracker(Node):
-    # __init__ 함수는 Kimwoo666 담당
+    # __init__ 함수는 Kimwoo666 담당 (수정: 이석규)
     def __init__(self, course):
         super().__init__('berlin_obstacle_tracker')
         self.course = course
@@ -150,7 +150,7 @@ class ObstacleTracker(Node):
     def read_pose(self, message):
         self.pose = odometry(message)
 
-    # read_pf_transform 함수는 Kimwoo666 담당
+    # read_pf_transform 함수는 Kimwoo666 담당 (수정: 이석규)
     def read_pf_transform(self, message):
         for transform in message.transforms:
             if transform.header.frame_id != 'map' or transform.child_frame_id != 'laser':
@@ -187,7 +187,7 @@ class ObstacleTracker(Node):
                 return stamp
         return published
 
-    # read_scan 함수는 Kimwoo666 담당
+    # read_scan 함수는 Kimwoo666 담당 (수정: 이석규)
     def read_scan(self, message):
         self.scan_frame = message.header.frame_id  # (수정: 이석규)
         now = time.monotonic()
