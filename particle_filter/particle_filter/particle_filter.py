@@ -122,6 +122,7 @@ class ParticleFiler(Node):
         self.lidar_initialized = False
         self.odom_initialized = False
         self.last_pose = None
+        self.reposed = None  # (수정: 이석규) (settle deadline, clicked pose) after a 2D Pose Estimate
         self.laser_angles = None
         self.downsampled_angles = None
         self.range_method = None
@@ -367,6 +368,20 @@ class ParticleFiler(Node):
         pose = np.array([position[0], position[1], orientation])
         self.current_speed = msg.twist.twist.linear.x
 
+        if self.reposed is not None:
+            # (수정: 이석규) A 2D Pose Estimate moves the car in the simulator. Its IMU heading jumps with
+            # the car, the EKF yaw follows in one step, and that step would turn the cloud just drawn
+            # around the clicked pose (1.8 m and 130-180 deg off, never recovered; results rp4_pd2_s979_o3).
+            # Odometry is dropped while this settles, then the cloud is drawn again for scans that are
+            # all from the new place.
+            deadline, clicked = self.reposed
+            self.last_pose = pose
+            self.odometry_data = np.zeros(3)
+            if time.time() >= deadline:
+                self.reposed = None
+                self.initialize_particles_pose(clicked)
+            self.update()
+            return
         if isinstance(self.last_pose, np.ndarray):
             # changes in x,y,theta in local coordinate system of the car
             rot = Utils.rotation_matrix(-self.last_pose[2])
@@ -413,6 +428,7 @@ class ParticleFiler(Node):
             self.initialize_global()
         elif isinstance(msg, PoseWithCovarianceStamped):
             self.initialize_particles_pose(msg.pose.pose)
+            self.reposed = (time.time() + 0.3, msg.pose.pose)  # (수정: 이석규) see odomCB
 
     def initialize_particles_pose(self, pose):
         '''
