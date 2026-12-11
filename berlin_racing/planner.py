@@ -20,6 +20,11 @@ CELL = .075
 OFFSETS = np.arange(-23, 24) * CELL
 MOVES = np.arange(-3, 4)
 HORIZON = 49
+# Bend-entry guide circle: metres before the obstacle and toward the outside of the bend (이석규).
+GUIDE_BACK = .50
+GUIDE_OUT = .14
+# An obstacle this close behind another one (metres along the track) gets no guide (이석규).
+GUIDE_GROUP = 2.0
 
 # recovery_clearance 함수는 Kimwoo666 담당 (앞끝 nose 수정: 이석규)
 @njit(cache=True)
@@ -135,6 +140,106 @@ def forward_recovery(xy, yaw, center, heading, walls, occupied, origin, resoluti
         if level:
             best_slot = parents[level,best_slot]
     return path
+
+# Levels (.10 m each) of the kinematic_route search (이석규).
+REACH = 36
+
+
+# kinematic_route 함수는 이석규 담당
+@njit(cache=True)
+def kinematic_route(xy, yaw, center, heading, walls, occupied, origin, resolution,
+                    half_length, half_width, max_curve, nose):
+    """Forward-only path inside the steering lock, searched across the whole track width.
+    forward_recovery keeps the 20 best states overall: the states that run straight on crowd out a
+    diagonal crossing between two obstacles, and the search ends in a stub or on the blocked side.
+    Here every cell of lateral offset and heading keeps its own best state, and squeezing past an
+    obstacle costs more than a detour. The footprint check and the smallest accepted room are
+    forward_recovery's."""
+    lanes, turns, depth, step, lane_width, turn_width = 90, 17, REACH, .10, .04, .15
+    bends = (-max_curve, -.5*max_curve, 0., .5*max_curve, max_curve)
+    width = lanes*turns
+    tracks = np.empty((depth+1, width, 3))
+    parents = np.zeros((depth+1, width), dtype=np.int64)
+    penalty = np.zeros(width)
+    tracks[0,0] = xy[0], xy[1], yaw
+    count = 1
+    best_depth = 0
+    best_slot = 0
+    initial = recovery_clearance(xy[0],xy[1],yaw,walls,occupied,origin,resolution,
+                                 half_length, half_width, nose)
+    if initial < .008:
+        return np.empty((0,3))
+    minimum = min(initial, .030)
+    candidates = np.empty((width*len(bends), 3))
+    scores = np.empty(len(candidates))
+    slots = np.empty(len(candidates), dtype=np.int64)
+    cells = np.empty(len(candidates), dtype=np.int64)
+    costs = np.empty(len(candidates))
+    exits = np.empty(len(candidates), dtype=np.bool_)
+    taken = np.zeros(width, dtype=np.int64)
+    for level in range(1, depth+1):
+        total = 0
+        for parent in range(count):
+            x, y, angle = tracks[level-1,parent]
+            for curve in bends:
+                turn = step*curve
+                hx = x + .5*step*math.cos(angle+.25*turn)
+                hy = y + .5*step*math.sin(angle+.25*turn)
+                first = recovery_clearance(hx,hy,angle+.5*turn,walls,occupied,
+                                           origin,resolution,half_length,half_width,nose)
+                if first < minimum:
+                    continue
+                nx, ny, end = x+step*math.cos(angle+.5*turn), y+step*math.sin(angle+.5*turn), angle+turn
+                room = recovery_clearance(nx,ny,end,walls,occupied,origin,resolution,
+                                          half_length,half_width,nose)
+                if room < minimum:
+                    continue
+                station = 0
+                nearest = np.inf
+                for k in range(len(center)):
+                    gap = (center[k,0]-nx)**2+(center[k,1]-ny)**2
+                    if gap < nearest:
+                        nearest, station = gap, k
+                error = (end-heading[station]+np.pi) % (2.*np.pi)-np.pi
+                if abs(error) > 1.25:
+                    continue
+                side = (math.cos(heading[station])*(ny-center[station,1])
+                        - math.sin(heading[station])*(nx-center[station,0]))
+                lane = int(math.floor(side/lane_width))+lanes//2
+                if lane < 0 or lane >= lanes:
+                    continue
+                tight = min(first, room)
+                costs[total] = (penalty[parent] + .015*abs(curve) + .4*max(.12-tight, 0.)
+                                + 1.0*max(.07-tight, 0.))
+                scores[total] = (.10*station-.42*abs(side)-.25*abs(error)+.72*min(room,.18)
+                                 - costs[total])
+                candidates[total] = nx,ny,end
+                slots[total] = parent
+                cells[total] = lane*turns+int(math.floor(error/turn_width+.5))+turns//2
+                exits[total] = station >= 8 and abs(error) < .86 and room >= .060
+                total += 1
+        count = 0
+        for index in np.argsort(-scores[:total]):
+            if taken[cells[index]] == level:
+                continue
+            taken[cells[index]] = level
+            tracks[level,count] = candidates[index]
+            parents[level,count] = slots[index]
+            penalty[count] = costs[index]
+            if exits[index] and level >= 11 and best_depth < level:
+                best_slot, best_depth = count, level
+            count += 1
+        if count == 0:
+            break
+    if best_depth == 0:
+        return np.empty((0,3))
+    path = np.empty((best_depth+1,3))
+    for level in range(best_depth,-1,-1):
+        path[level] = tracks[level,best_slot]
+        if level:
+            best_slot = parents[level,best_slot]
+    return path
+
 
 # box_clear 함수는 Kimwoo666 담당 (앞 원 추가: 이석규)
 @njit(cache=True)
@@ -321,6 +426,17 @@ def path_wall_gap(path, distance, origin, resolution, horizon=6.):
     return float(np.min(distance[cells[:, 1], cells[:, 0]]))
 
 
+# route_aligned 함수는 이석규 담당
+def route_aligned(path, heading, yaw):
+    """True when a route starts along the car's heading: the first segment and the chord over the first
+    half metre are both within .27 rad of yaw. The first segment alone (8 cm) passed routes that bend away
+    right behind it, faster than the steering lock allows."""
+    reach = min(6, len(path)-1)
+    chord = math.atan2(path[reach,1]-path[0,1], path[reach,0]-path[0,0])
+    return max(abs(math.remainder(heading[0]-yaw, math.tau)),
+               abs(math.remainder(chord-yaw, math.tau))) <= .27
+
+
 # path_seconds 함수는 Kimwoo666 담당
 @njit(cache=True)
 def path_seconds(distances,speed,initial_speed):
@@ -414,7 +530,13 @@ class LocalPlanner(MotionNode):
         lattice_y = points[:,:,1].copy()
         selected = None
         narrow_route = False
+        pose_route = False
+        # Wide, early entry around an obstacle in a tight bend is tried first (수정: 이석규).
+        guided = None if self.recovering else self.entry_guides(obstacles, planning_occupied)
+        guide_used = False
         searches = [] if self.recovering else [(anchor, anchor_yaw, False, .48, planning_occupied)]
+        if guided is not None:
+            searches.insert(0, (anchor, anchor_yaw, False, .48, guided))
         searches.append((d, yaw, True, .48, planning_occupied))
         if obstacles.size:
             searches.append((d, yaw, True, .48, occupied))
@@ -423,8 +545,10 @@ class LocalPlanner(MotionNode):
         for start_d, start_yaw, from_pose, curve_weight, geometry in searches:
             wider_turn = curve_weight > .48
             full_route = selected is not None and len(selected[0]) == HORIZON
-            if from_pose and full_route:
+            if full_route and not wider_turn:
                 continue
+            if wider_turn and guide_used:
+                geometry = guided
             if wider_turn:
                 if not full_route or not obstacles.size or speed_now < 2.5:
                     break
@@ -439,7 +563,7 @@ class LocalPlanner(MotionNode):
             start_xy = center[0] + normal[0]*start_d
             offsets = corridor(lattice_x, lattice_y, old, root, start_yaw, *start_xy,
                                course.distance, geometry, course.origin, course.resolution, curve_weight)
-            if geometry is occupied and len(offsets) < HORIZON:
+            if (geometry is occupied or geometry is guided) and len(offsets) < HORIZON:
                 continue
             # A short forward corridor is usable from rest if it has a
             # checked stop at its endpoint and starts at the actual heading.
@@ -496,10 +620,13 @@ class LocalPlanner(MotionNode):
                                            path_seconds(trial[0][:79],trial[3][:80],speed_now) < limit):
                             selected = filtered, dense, path, heading
                             narrow_route = False
+                            pose_route = False
                             self.wider_turn_updates += 1
                         break
                     selected = filtered, dense, path, heading
                     narrow_route = geometry is occupied
+                    pose_route = from_pose
+                    guide_used = geometry is guided
                     self.smooth_offset_paths += int(continuous)
                     if continuous and len(offsets) == HORIZON and speed_now > 2.:
                         baseline = self.profile(s+dense,path,heading,obstacles,len(offsets))
@@ -521,20 +648,36 @@ class LocalPlanner(MotionNode):
                                 selected = shape,dense,option,angle
                         self.faster_path_updates += selected[2] is not path
                     break
-        align_for_exit = selected is not None and abs(
-            math.remainder(selected[3][0]-yaw,math.tau)) <= .27
+        align_for_exit = selected is not None and route_aligned(selected[2], selected[3], yaw)
+        # A route searched from the car's pose that starts off the car's heading cannot be steered onto:
+        # the kinematic recovery search is asked first; without one the route is kept (수정: 이석규).
         needs_recovery = (selected is None or len(selected[0]) < 9
-                          or (self.recovering and not align_for_exit))
+                          or ((self.recovering or pose_route) and not align_for_exit))
         if speed_now < 2.6 and needs_recovery:
-            reference = s+np.arange(31)*.10
+            reference = s+np.arange(47)*.10
             reference_xy, reference_normal = course.frames(reference)
             reference_yaw = np.arctan2(-reference_normal[:,0], reference_normal[:,1])
             vehicle = course.vehicle
             curve_limit = .94*math.tan(min(-vehicle[8],vehicle[9]))/(vehicle[3]+vehicle[4])
-            escape = forward_recovery(xy,yaw,reference_xy,reference_yaw,course.wall_field,
-                                      occupied,course.origin,course.resolution,
-                                      course.half_length,course.half_width,curve_limit,
-                                      course.nose)
+            # The search across the whole track width comes first. Where there was no usable lattice route
+            # (or the planner is already recovering) the 20-state search is run as before and the longer
+            # of the two paths is used. Against a usable lattice route that only starts off the car's
+            # heading, a path counts only when it reaches the full search depth (수정: 이석규).
+            escape = kinematic_route(xy,yaw,reference_xy,reference_yaw,course.wall_field,
+                                     occupied,course.origin,course.resolution,
+                                     course.half_length,course.half_width,curve_limit,
+                                     course.nose)
+            if selected is not None and len(selected[0]) >= 9 and not self.recovering:
+                if len(escape) <= REACH:
+                    escape = escape[:0]
+            else:
+                former = forward_recovery(xy,yaw,reference_xy[:31].copy(),reference_yaw[:31].copy(),
+                                          course.wall_field,
+                                          occupied,course.origin,course.resolution,
+                                          course.half_length,course.half_width,curve_limit,
+                                          course.nose)
+                if len(former) > len(escape):
+                    escape = former
             if len(escape):
                 path, heading = escape[:,:2].copy(), escape[:,2]
                 arc = .10*np.arange(len(path))
@@ -567,6 +710,38 @@ class LocalPlanner(MotionNode):
         self.route = progress, offsets, path, yaw_fit, curvature, speed
         self.recovering = False
         self.last_valid_plan = now
+
+    # entry_guides 함수는 이석규 담당
+    def entry_guides(self, obstacles, planning_occupied):
+        """Where the track bend uses up more than half of the steering lock, the car cannot turn in
+        tighter than the bend behind an obstacle, so a second obstacle hidden behind the first one stops it
+        (hairpin-exit pairs). Passing the first one wide and early keeps both sides of the hidden space
+        reachable: a circle of the obstacle's size, GUIDE_BACK m before it and GUIDE_OUT m toward the
+        outside of the bend, is added for the first lattice search. Returns None when no obstacle is in
+        such a bend. The physical obstacle sizes and every clearance check stay as they are."""
+        course = self.course
+        vehicle = course.vehicle
+        lock = .94*math.tan(min(-vehicle[8],vehicle[9]))/(vehicle[3]+vehicle[4])
+        guides = []
+        along = np.array([course.project(obstacle[:2])[0] for obstacle in obstacles])
+        for k in range(len(obstacles)):
+            s, d = course.project(obstacles[k,:2])
+            # Behind another obstacle there is no room left to set up a wide entry; a guide there only
+            # swings the route outward while the car is already passing (수정: 이석규).
+            follows = (s-along) % course.length
+            if np.any((follows > .30) & (follows < GUIDE_GROUP)):
+                continue
+            before = (s-np.arange(0., 1.75, .25)) % course.length
+            first, second = course.center(before, 1), course.center(before, 2)
+            curve = ((first[:,0]*second[:,1]-first[:,1]*second[:,0])
+                     / np.maximum(np.linalg.norm(first, axis=1)**3, 1.e-6))
+            tight = curve[np.argmax(np.abs(curve))]
+            if abs(tight) > .5*lock:
+                guides.append((*course.position(s-GUIDE_BACK, d-math.copysign(GUIDE_OUT, tight)),
+                               planning_occupied[k,2]))
+        if not guides:
+            return None
+        return np.vstack((planning_occupied, np.asarray(guides, dtype=float).reshape(-1, 3)))
 
     # wall_pulled 함수는 이석규 담당
     def wall_pulled(self, selected, s, progress, occupied):
@@ -651,7 +826,7 @@ class LocalPlanner(MotionNode):
             speed[i] = min(speed[i], math.sqrt(speed[i+1]**2 + 2.*5.8*distances[i]))
         return distances,yaw_fit,curvature,speed
 
-# warmup 함수는 Kimwoo666 담당
+# warmup 함수는 Kimwoo666 담당 (수정: 이석규)
 def warmup(course):
     occupied = np.zeros((0, 3))
     center, normal = course.frames(np.arange(4)*STEP)
@@ -669,3 +844,5 @@ def warmup(course):
     heading = np.zeros(len(center))
     forward_recovery(center[0],0.,center,heading,course.wall_field,occupied,*map_args,
                      course.half_length,course.half_width,1.25,course.nose)
+    kinematic_route(center[0],0.,center,heading,course.wall_field,occupied,*map_args,
+                    course.half_length,course.half_width,1.25,course.nose)
