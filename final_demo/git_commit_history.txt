@@ -1,0 +1,2658 @@
+commit 3334bf45f3a315e48dff9e3e073bb7fd0ec68b51
+Merge: 6ec2aed 5ecf20e
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 21:28:10 2026 +0900
+
+    Merge pull request #2 from Garam100/feat/lsk-berlin-gtfree
+    
+    feat(berlin): GT 없는 검출, 좁은 틈 통과, 재배치 대응과 final_demo 실행 스크립트 (이석규)
+
+commit 5ecf20e58791d54c57bd90674e3dbcfab3a3463a
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 13:51:16 2026 +0900
+
+    fix(final_demo): 이미지로 만든 컨테이너의 첫 실행에서 numba를 다시 컴파일하지 않게 함 (이석규)
+    
+    docker commit은 파일 수정 시각을 초 단위로 잘라 저장하고, numba 캐시는 소스
+    파일의 정확한 수정 시각에 묶인다. 그래서 설치한 컨테이너를 이미지로 만들면
+    캐시가 전부 무효가 되어 첫 실행에서 시뮬레이터와 주행 코드가 다시 컴파일됐다
+    (빌드 컨테이너 13:12:51.083 → 이미지 13:12:51.000).
+    
+    설치 스크립트가 시험 주행 전에 race_stack의 *.py 수정 시각을 초 단위로 맞춘다.
+    
+    수정 전: 이미지의 새 컨테이너 첫 실행 0랩 3/3(장애물 1·3·5개, 계획 실패
+    1832~2198회). 같은 코드를 설치 스크립트로 넣은 컨테이너는 10랩(대조 2건).
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ final_demo/tools/install_head.sh | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+commit 0f2db83dc8b64631efc13fa0d2398bd94d610d6e
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 13:11:22 2026 +0900
+
+    chore(final_demo): 스크립트 실행 권한, 중복 주석 한 줄 제거 (이석규)
+    
+    설치 스크립트가 chmod +x를 해서 설치 뒤 git status에 모드 변경으로 보이던 것을
+    저장소에서 맞췄다. start_pose.py와 wait_sim.py에 두 번 들어간 담당자 주석을
+    한 줄로 줄였다. 코드 변경 없음.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ final_demo/1_stack.sh    | 0
+ final_demo/2_race.sh     | 0
+ final_demo/3_drive.sh    | 0
+ final_demo/env.sh        | 0
+ final_demo/start_pose.py | 1 -
+ final_demo/stop.sh       | 0
+ final_demo/wait_sim.py   | 1 -
+ 7 files changed, 2 deletions(-)
+
+commit 4b3d914dabc4d71bf6a2dc38db990e968077bb87
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 13:11:20 2026 +0900
+
+    fix(final_demo): stop.sh가 robot_state_publisher도 끝냄 (이석규)
+    
+    종료 목록에 없어서 실행마다 한 개씩 남았다(시험 컨테이너에서 1~2개 확인).
+    수정 후 종료 뒤 남은 프로세스 0.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ final_demo/stop.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit f3c4cde09ab811edceb684e5c22c1c9f7ec67a59
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 13:11:20 2026 +0900
+
+    fix(final_demo): 지도 서버가 켜지지 않으면 1_stack.sh가 직접 켬 (이석규)
+    
+    nav2 lifecycle manager가 첫 요청의 응답을 잃으면(map_server 로그: failed to send
+    response to /map_server/change_state (timeout)) 끝없이 기다리고, map_server가
+    활성화되지 않아 위치 추정기가 지도를 받지 못한다. 이미지 첫 실행 리허설에서
+    1회 나왔다(시작 18회 중 1회, 직전에 디스크 부하).
+    
+    1_stack.sh가 10초마다 map_server 상태를 서비스로 확인해 unconfigured/inactive면
+    configure·activate를 직접 보낸다. ros2 lifecycle 명령은 stop.sh 뒤 ros2 데몬이
+    노드를 못 봐서 쓰지 않았다. 이 감시가 wait를 붙잡지 않도록 Ctrl+C를 받으면
+    바로 끝나게 했다.
+    
+    재현 시험(lifecycle manager를 시작 직후 정지): 수정 전 준비 완료 0/1,
+    수정 후 4/4, 복구 45초 뒤에도 active. 정상 시작 3회는 개입 없이 3/3.
+    Ctrl+C: 준비 완료 뒤 5초 안에 종료. 시작 후 4초 안의 Ctrl+C는 무시될 수 있다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ final_demo/1_stack.sh | 23 ++++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
+
+commit 67b1a7a4130beb0637cdb306d3b6bc891ba70198
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:24:35 2026 +0900
+
+    docs: GT 없는 검출·좁은 틈 통과·재배치 설명과 12-12 검증 결과 추가 (이석규)
+    
+    README의 검출기 실행 명령을 /tf remap 방식으로 고치고(perception_launch.xml로
+    띄우면 검출기가 GT 자세를 쓴다), 최종 데모 스크립트 세 줄과 이번 변경 설명,
+    현재 코드 수치를 넣었다. 결과 문서 2.6절에 변경 표, GT를 뺀 영향, 변경 전후
+    비교, 재배치 시험, 새 채점기 20조건 결과(실습실 PC·노트북), 남은 문제(헤어핀
+    출구 정지 두 조건, 975/3 출발 직후 벽 접촉 1회)를 적었다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/README.md          | 34 ++++++++++++++++++++--
+ docs/lsk_berlin_speed_results.md | 61 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 92 insertions(+), 3 deletions(-)
+
+commit d2ccad71517bda05936395c2c5f5ac4a9a177adf
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:24:21 2026 +0900
+
+    docs: 함수 담당자 주석 보완 (이석규)
+    
+    이 브랜치에서 로직을 고친 함수의 머리 주석에 (수정: 이석규)를 붙였다.
+    perception.py 세 함수(relay_detector_tf 연결)와 particle_filter.py 아홉 함수
+    (11월 수정 일곱, 12-12 수정 둘). 주석만 바꿨고 코드는 같다(AST 비교로 확인).
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/perception.py                        | 6 +++---
+ particle_filter/particle_filter/particle_filter.py | 9 +++++++++
+ 2 files changed, 12 insertions(+), 3 deletions(-)
+
+commit 06ca6232a288c053d225e586ab7fb8b4dfc9a99b
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:22:13 2026 +0900
+
+    feat(final_demo): 터미널 3개 실행 스크립트와 설치 스크립트 생성기 추가 (이석규)
+    
+    채점 조교가 source 같은 준비 명령 없이 한 줄씩만 치면 되게 했다.
+    - final_demo/1_stack.sh: 시뮬레이터 + RViz + 위치 추정(PF, EKF) + LiDAR 속도
+      추정 + 기본 검출 노드(PF 자세로 remap). sim.yaml의 시작 자세를 /initialpose로
+      보낸다(start_pose.py). Ctrl+C 한 번으로 여기서 띄운 것이 모두 끝난다.
+    - final_demo/2_race.sh 장애물수 [seed]: race manager.
+    - final_demo/3_drive.sh: 추적기·플래너·제어기. 시뮬레이터가 정상 속도일 때만
+      출발한다(wait_sim.py).
+    - final_demo/stop.sh: 남은 프로세스 정리.
+    - final_demo/tools/make_install.sh: 이 저장소에서 install_final_demo.sh를 만든다
+      (install_head.sh 뒤에 우리가 고치거나 추가한 파일을 붙임). 설치 스크립트는
+      particle_filter를 빌드하고, 12-11 배포 파일이 없는 컨테이너에는 그것을 수정
+      없이 넣고, 화면 없이 한 번 달려 numba 컴파일을 끝내 둔다.
+    
+    새 misys:forza_full 컨테이너에서 설치 직후 첫 실행이 0랩이던 문제(시뮬레이터가
+    첫 장애물 배치 때 약 38초 멈춰 위치 추정이 지도 밖으로 튐)를 위 두 가지(설치 때
+    시험 주행, wait_sim.py)로 막았다. 리허설(12-12, 새 컨테이너, 설치 직후 첫 실행,
+    10랩, 랩 중 충돌 0): 2075/3 최고 9.404, 2073/5 최고 10.27. 실습실 PC에서
+    RViz를 켠 실행: 장애물 3개 최고 9.29, 5개 최고 9.86(각 10랩 세션, 충돌 0).
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ final_demo/1_stack.sh            | 28 ++++++++++++++
+ final_demo/2_race.sh             |  8 ++++
+ final_demo/3_drive.sh            |  8 ++++
+ final_demo/env.sh                |  9 +++++
+ final_demo/start_pose.py         | 54 +++++++++++++++++++++++++++
+ final_demo/stop.sh               | 10 +++++
+ final_demo/tools/install_head.sh | 81 ++++++++++++++++++++++++++++++++++++++++
+ final_demo/tools/make_install.sh | 23 ++++++++++++
+ final_demo/wait_sim.py           | 47 +++++++++++++++++++++++
+ 9 files changed, 268 insertions(+)
+
+commit 3e54a7ed064cdb9ffb94ca409047df5ee93d4aae
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:21:53 2026 +0900
+
+    chore(race_manager): 교수님 12-11 배포 final_setting 5개 파일 반영 (이석규)
+    
+    12-11 추가 공지와 함께 배포된 final_setting.tar.gz의 파일을 수정 없이 넣었다
+    (sim.yaml 2c0cbd6f, scorer.py fa92ac58). 시작 자세가 레이스라인 s 0.5 m 지점으로
+    바뀌고, 채점기가 주행 세션(충돌·수동 이동·10랩에서 종료, 180초 제한)을 센다.
+    우리 쪽에서 고친 줄은 없다. 12-12의 검증 주행은 모두 이 파일로 돌았다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ stack_master/config/SIM/sim.yaml                   |  10 +-
+ .../race_manager/config/race_manager_params.yaml   |   7 +
+ .../race_manager/race_manager/obstacle_spawner.py  |   9 +-
+ .../nodes/race_manager/race_manager/report.py      | 213 +++++++++++++------
+ .../nodes/race_manager/race_manager/scorer.py      | 231 ++++++++++++++++++++-
+ 5 files changed, 401 insertions(+), 69 deletions(-)
+
+commit 594a6d8b72834bebf2750929d50953d046585bbc
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:20:06 2026 +0900
+
+    fix(particle_filter): map_server가 아직 활성화 전이면 지도를 다시 요청 (이석규)
+    
+    map_server가 ACTIVE가 되기 전에 GetMap에 답하면 빈 지도(resolution 0)가 오고,
+    get_omap이 그 값으로 나누다 ZeroDivisionError로 노드가 죽어 차가 출발하지
+    못했다(실습실 PC에서 3회 발생). resolution이 0이면 0.5초 뒤 다시 요청한다.
+    지도가 정상으로 오는 평소 시작에서는 요청 1회로 끝난다.
+    
+    재현 시험(map_server를 configure만 해 두고 4초 뒤 activate): 수정 전 실패,
+    수정 후 통과(재요청 8회 뒤 초기화). 수정 뒤 평소 주행 3랩 정상(충돌 0).
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ particle_filter/particle_filter/particle_filter.py | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+commit 2c70e178735ffed057bc934aadbd478554472fe7
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:20:04 2026 +0900
+
+    fix(particle_filter): 2D Pose Estimate로 차를 옮긴 뒤 위치를 잃지 않게 함 (이석규)
+    
+    12-11 공지의 재배치(충돌 뒤 RViz 2D Pose Estimate로 3 m 이상 뒤에 놓기)를 하면
+    시뮬레이터 IMU의 요각이 차와 함께 뛰고, EKF 요각이 한 스텝에 따라가며,
+    odomCB가 그 변화를 차의 회전으로 받아 방금 클릭 자세 둘레에 뿌린 입자 전체를
+    돌렸다. 이후 스캔으로는 돌아오지 못했다(방향이 90~120도 바뀌는 헤어핀
+    재배치에서 거의 매번).
+    /initialpose를 받으면 0.3초 동안 오도메트리 변화를 버리고(스캔 갱신은 계속),
+    0.3초 뒤 같은 클릭 자세로 입자를 한 번 더 뿌린다. /initialpose가 없는 평소
+    주행에서 새로 실행되는 것은 조건문 한 줄이다. GT·좌표 하드코딩 없음, 시뮬레이터와
+    race manager는 건드리지 않았다.
+    
+    979/3에서 재배치 반복(노트북, 12-12): 위치 상실 4/7, 4/5 -> 0/7.
+    재배치 0.35초 뒤 최대 오차 2.46 m / 177도 -> 0.06 m / 1도.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ particle_filter/particle_filter/particle_filter.py | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+commit 2ab356c2775e5888703938331517cee100ca4f66
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:19:45 2026 +0900
+
+    feat(planner): 좁은 틈 진입 유도와 조향 한계 안 복구 탐색 kinematic_route (이석규)
+    
+    헤어핀 출구처럼 굽은 곳에 장애물이 겹쳐 놓이면 격자 경로가 끊기고, 기존 복구
+    탐색(forward_recovery)은 경로를 못 내거나 격자와 반대쪽을 번갈아 골라 차가
+    충돌 없이 멈췄다. 세 가지를 넣었다(모두 이석규 담당, 좌표·구간 번호 없음).
+    - entry_guides: 굽은 구간의 장애물 앞에서 넓고 이른 진입을 먼저 시도한다.
+      이미 옆을 지나는 중인 장애물에는 적용하지 않는다.
+    - route_aligned: 격자 경로의 첫 방향이 차 방향과 어긋나면 복구 탐색을 먼저
+      부른다.
+    - kinematic_route: 횡 4 cm x 방향 0.15 rad 칸마다 최선 상태 하나를 남기는
+      탐색(깊이 3.6 m, 조향 한계 안, 좁은 틈 벌점). 쓸 격자 경로가 있을 때는 탐색
+      깊이 끝까지 닿는 경로만 채택하고, 없을 때는 기존 탐색과 비교해 긴 쪽을 쓴다.
+      계산은 저속에서만 부르고 최대 21 ms다. warmup에 호출을 추가했다.
+    차체 크기·여유·TTC·충돌 검사 기준은 바꾸지 않았다.
+    
+    이전 커밋(detector_holds)과 합친 결과, 변경 전(둘 다 없는 코드)과 같은 묶음 비교:
+    - 정지 seed 7개 1랩 통과: 1 -> 5 (이 커밋만으로는 3).
+    - 노트북 seed 2071~2090 20조건 10랩 교차(12-11, 충돌 0): 완주 16/20 -> 19/20.
+      최고 랩 9.14 / 9.38 / 10.02 -> 9.14 / 9.60 / 9.82초(장애물 1 / 3 / 5개).
+    - 실습실, 12-11 공지 채점기·센서 노이즈(12-12): 같은 20조건 10랩 세션
+      17/20 -> 18/20, 최고 랩 8.831 / 9.161 / 9.66 -> 8.821 / 9.101 / 9.581초.
+      일부러 고른 정지 seed 12조건은 10랩 세션 3/12 -> 9/12.
+    남은 문제: 2072/3은 두 코드 모두 6랩 뒤 정지한다. 정지 seed 묶음의 975/3에서
+    이 코드가 출발 직후 벽에 1회 닿았다(같은 조건 7회 중 1회, 변경 전 코드는 그
+    조건에서 출발하지 못함). 출발 3.5 m 앞의 시케인에서 경로를 놓친 뒤 급제동
+    중에 난 것으로, 이 커밋에서 고치지 않았다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/planner.py | 199 ++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 188 insertions(+), 11 deletions(-)
+
+commit 43b81754aed2ff0bb61d14ecdf410309fae44ed3
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:18:53 2026 +0900
+
+    feat(perception): 확정된 스캔 추적을 검출기 값으로 바꾸지 않음 detector_holds (이석규)
+    
+    차가 장애물 옆에 오면 스캔 추적이 0.46초 뒤 끊기고 같은 장애물의 기본 검출기
+    추적값이 대신 나갔다. 그 값은 차 쪽으로 5~14 cm 치우쳐 있어서(정지 seed 8개의
+    기록을 스포너 배치와 비교), 좁은 틈을 지나던 중에 경로가 없어져 멈추는 경우가
+    있었다. detector_holds(이석규 담당): 4회 이상 온전히 본 스캔 추적은 스캔과 안
+    맞게 된 뒤에도, 기본 검출기가 0.38 m 안에 같은 장애물을 내는 동안 자기
+    중심값을 유지한다. 차체 크기·여유·충돌 검사 기준은 그대로다.
+    
+    정지 seed 7개 1랩 통과 수(12-11, 충돌 0): 변경 전 1 -> 3.
+    다음 커밋의 플래너 변경과 합치면 5(둘을 합친 10랩 검증은 그 커밋에 적었다).
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/perception.py | 20 ++++++++++++++++----
+ 1 file changed, 16 insertions(+), 4 deletions(-)
+
+commit 3147b51b4b3980e974cb634c3c528d86260c2779
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 06:18:52 2026 +0900
+
+    feat(perception): 기본 검출 노드가 PF 자세만 쓰도록 TF 중계 relay_detector_tf (이석규)
+    
+    기본 검출 노드(perception_cpp detect)는 TF map -> <스캔 frame>으로 장애물을
+    지도에 올리는데, /tf의 그 변환은 시뮬레이터의 실제 자세(GT)에서 온다.
+    relay_detector_tf(이석규 담당)가 particle filter의 map -> laser 변환을 스캔
+    frame 이름으로 바꿔 /berlin/detector_tf에 다시 내고, detect는 /tf와
+    /tf_static을 이 토픽으로 remap해서 띄운다. detect가 볼 수 있는 자세는 PF
+    추정값뿐이다. PF의 map -> laser는 base_link 위치라서 레이저 오프셋 0.27 m를
+    진행 방향으로 더한다(더하지 않은 판은 2059/5에서 0랩 정지했다).
+    perception_cpp 소스, 시뮬레이터, race manager는 건드리지 않았다.
+    
+    같은 밤 교차 주행(12-11, seed 2051~2070 20조건 10랩, 충돌 0):
+    main(기본 detect = GT 자세) 19/20 완주, 최고 랩 9.307 / 10.000 / 9.875
+    이 변경(GT 없음)           19/20 완주, 최고 랩 9.225 / 9.722 / 9.808
+    (장애물 1 / 3 / 5개). 완주 평균 9.935 / 10.573 / 11.003 ->
+    9.854 / 10.673 / 10.741초. 차이는 실행 간 편차 0.2초 안이다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/perception.py | 23 +++++++++++++++++++++--
+ berlin_racing/topics.py     |  1 +
+ 2 files changed, 22 insertions(+), 2 deletions(-)
+
+commit 2f4965dda450b2bd274fe64ac4b89850f7f853a1
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:16 2026 +0900
+
+    fix(localization): particle filter 레이저 프레임 odometry와 확률 underflow 수정, 파티클 600개
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ particle_filter/config/localize.yaml               | 10 ++++-----
+ particle_filter/particle_filter/particle_filter.py | 26 +++++++++++++++++++---
+ 2 files changed, 28 insertions(+), 8 deletions(-)
+
+commit 6ec2aed9fa8fc59ded6359ad79c9507db8b95a9f
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Wed Dec 9 08:15:12 2026 +0900
+
+    docs: rolled_state 설명과 20조건 검증 결과 추가 (이석규)
+    
+    README에 rolled_state 설명과 현재 코드 수치(19/20 완주, 완주 19조건 평균
+    10.39초, 최고 랩 8.94초)를 넣고, 결과 문서 2.5절에 변경 전후 표와 시케인
+    seed 반복 비교, 12-09에 시험하고 채택하지 않은 플래너 후보를 적었다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/README.md          |  4 +++-
+ docs/lsk_berlin_speed_results.md | 22 ++++++++++++++++++++++
+ 2 files changed, 25 insertions(+), 1 deletion(-)
+
+commit 741e821b8bb665975727930c0613bfed1b0177ab
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Wed Dec 9 08:15:12 2026 +0900
+
+    feat(controller): 조향 예측을 명령 시점 상태에서 시작 rolled_state (이석규)
+    
+    제어기가 쓰는 odometry는 50~90 ms 지난 값이다. 조향 예측은 그 자세를 일정
+    요레이트로 외삽한 데서 출발해서, 그 사이에 보낸 조향이 이미 바꾼 회전을 다시
+    고치려 들었고 긴 굽이에서 조향이 후보 사이를 약 3 Hz로 오갔다.
+    rolled_state(이석규 담당)가 stamp 시점의 측정값을 그 뒤에 보낸 조향·속도
+    명령으로 차량 모델에 굴려 명령 시점의 상태를 만든다. 측정이 0.12초보다
+    오래됐거나 stamp 시점의 조향을 모르면 예전 방식 그대로 돈다. 입력은 전과
+    같다(/car_state/odom과 자기 명령, GT 미사용). 차체 크기·TTC·충돌 검사
+    기준은 바꾸지 않았다.
+    
+    seed 2051~2070 20조건 10랩(충돌 0): 20/20 → 19/20 완주. 2055/3이 2랩째
+    헤어핀 출구 시케인에서 멈췄는데, 같은 조건 반복에서 변경 전·후 모두 5회 중
+    4회 통과라 이 변경과 무관한 기존 약점이다(시케인 seed 네 개 통과 합계도
+    둘 다 14회 중 6회).
+    완주 19조건 평균 10.599 → 10.394초(장애물 1개 9.868 → 9.729, 3개
+    10.584 → 10.409, 5개 11.157 → 10.883). 최고 랩 9.148 → 8.941초.
+    2059/5 반복 3회 모두 10랩 완주.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 52 +++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 52 insertions(+)
+
+commit f03b0d2bb31f721ba033876481e785a2a965fa6f
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Tue Dec 8 15:59:04 2026 +0900
+
+    docs: 감속 제한·속도 관측기·노드별 프로세스 설명과 20조건 검증 결과 추가 (이석규)
+    
+    README에 실행 방식(노드별 프로세스)과 새 제한·관측기 설명을 넣고,
+    결과 문서 2.4절에 단계별 20조건 결과(15/20 → 18/20 → 20/20)와 현재 코드의
+    26회 검증 표, 남은 문제(헤어핀 출구 시케인 정지, 9초 미달)를 적었다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/README.md          |  9 ++++++-
+ docs/lsk_berlin_speed_results.md | 58 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 66 insertions(+), 1 deletion(-)
+
+commit cffaea8f0179bcef40810e9a5fd06f65701227d1
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Tue Dec 8 15:58:29 2026 +0900
+
+    feat(entry): 추적기·플래너·제어기를 노드별 프로세스로 실행 (이석규)
+    
+    세 노드가 한 프로세스 한 스레드에서 돌아 플래너 계산(초당 10회, 17~35 ms)이 제어기
+    20 ms 틱을 막았다. run_separately(이석규 담당): --node 없이 실행하면 노드마다
+    프로세스를 띄우고 기다리며, 하나가 끝나거나 SIGINT/SIGTERM을 받으면 나머지도 끝낸다.
+    --node를 지정한 실행은 전처럼 한 프로세스다. 실행 명령과 주행 알고리즘은 그대로다.
+    
+    명령 간격 p95 37~72 ms → 20 ms. 2059/5 출발 구간 헤딩 오차 0.5 초과: 단일 5/10 →
+    분리 0/6(3랩 선별). 검증(시뮬레이션, 각 10랩): seed 2051~2070 20조건 20/20 무충돌
+    완주(평균 10.59초, 최고 랩 9.15초), 2059/5 추가 반복 3/3 완주.
+    헤어핀 출구 시케인 seed(2072/3, 2080/5, 2083/5)는 이전 코드와 같이 충돌 없이 멈춘다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/entry.py | 31 +++++++++++++++++++++++++++++--
+ 1 file changed, 29 insertions(+), 2 deletions(-)
+
+commit 217671b68baa7ccedc31ca0ba3095557c2eaa87b
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Tue Dec 8 15:58:29 2026 +0900
+
+    fix(controller): 정지 출발 분기의 numba 호출을 워밍업에 추가 (이석규)
+    
+    정지 출발 분기가 vehicle_state, footprint_margin, body_forecast를 워밍업에 없는 인자
+    조합으로 불러 첫 출발 틱에 새로 컴파일했다. 디스크 캐시가 있으면 0.66~0.83초,
+    캐시가 빈 첫 실행에서는 11.1초 멈췄고 그 실행은 코스를 벗어나 벽에 닿았다.
+    warmup에 세 호출을 추가했다.
+    
+    빈 캐시 첫 실행: 출발 멈춤 11.1초 → 0초(워밍업 뒤 새 컴파일 없음, 2회 확인).
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+commit 2d1d7cabdddc28fb7df69175808ac0f4d1486fc4
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Tue Dec 8 15:58:28 2026 +0900
+
+    fix(controller): 벽 통과 제한을 조향 선택 전에 적용 (이석규)
+    
+    wall_pass_limit이 tick 맨 끝, 조향을 고른 뒤에 걸려서 조향 예측(tracking_steer,
+    body_forecast)이 급제동을 모르고 조향을 골랐다. 재계획으로 경로가 벽 쪽으로 붙으면
+    명령이 5.6 → 3.7 m/s로 떨어지면서 그 틱의 조향이 접지 한계를 넘었다(2059/5 스핀).
+    제한 값을 조향 선택 전에 구해 goal에 넣고, 끝에서 같은 값으로 한 번 더 자른다.
+    제한 값과 충돌 검사 기준은 그대로다.
+    
+    오프라인 폐루프 재현(경로 0.08 m 이동 + 벽 제한): 최대 회전 속도 4.70 → 1.42 rad/s,
+    최대 헤딩 오차 0.54 → 0.12 rad.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+commit 21afac844ae985be5cf40bd6d142269472785a29
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Tue Dec 8 15:58:28 2026 +0900
+
+    feat(controller): 속도 관측기 추가, 제어기 속도를 관측값으로 교체 (이석규)
+    
+    /car_state/odom 속도는 약 0.1초 늦고 튄다(실제 대비 rms 0.51~0.58 m/s, 최대 2.4).
+    fused_speed(이석규 담당)가 보낸 속도 명령으로 시뮬레이터 속도 루프를 적분하고,
+    observed_speed(이석규 담당)가 odometry 값으로 천천히(차이의 3%) 보정한다.
+    입력은 전과 같다(/car_state/odom과 자기 명령). GT는 주행에 쓰지 않으며, 오차 측정에만
+    분석 전용 기록을 썼다. 위치 외삽, 플래너, 추적기는 odometry 속도 그대로다.
+    
+    속도 오차 rms 0.58 → 0.08 m/s(장애물 0개 6랩). 최대 제동 틱 9.2% → 2.8%.
+    seed 2051~2070 20조건 10랩: 18/20 → 20/20, 평균 10.59초, 최고 랩 9.22초.
+    다만 2059/5 반복에서 15회 중 5회 실패(스핀)했고 뒤 세 커밋에서 고친다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 51 +++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 51 insertions(+)
+
+commit 8337ab28248c23711ced86a1b0b5ddc21e829494
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Tue Dec 8 15:58:27 2026 +0900
+
+    feat(controller): 비상 제동이 아닌 감속을 요 안정 한계로 제한 (이석규)
+    
+    시뮬레이터는 명령이 속도보다 0.5 m/s만 낮아도 최대 제동(9.51 m/s²)을 건다.
+    5 m/s 넘는 속도에서 조향 중 최대 제동이 걸리면 뒤가 미끄러져 출발선 직후 벽에 닿았다.
+    stable_braking(이석규 담당)으로 속도별 요 안정 한계를 구하고, 여유 제동(차체 예측,
+    비상 탐색)이 아닌 감속은 그 한계 + 1.5 m/s²까지만 쓴다. 여유 제동, sight_speed_limit,
+    wall_pass_limit은 최대 제동 그대로이고 TTC·차체·충돌 검사 기준은 바꾸지 않았다.
+    
+    seed 2051~2070 20조건 10랩(시뮬레이션, 각 1회): 무충돌 완주 15/20 → 18/20,
+    출발선 직후 벽 충돌 4건 → 0건. 새 충돌 2건(2064/1, 2070/5)은 감속 제한이 늦게 읽히는
+    odometry 속도를 기준으로 걸린 탓이며 다음 커밋(속도 관측기)에서 해결한다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 41 +++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 39 insertions(+), 2 deletions(-)
+
+commit 28d1fee72a04444320b350afa7a45d5619706310
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Tue Dec 8 15:58:27 2026 +0900
+
+    feat(planner): 벽에 붙는 경로를 레이싱라인 쪽으로 당기는 wall_pulled 추가 (이석규)
+    
+    격자 탐색이 짧은 경로를 골라 일부 랩에서 굽이 안쪽 벽 0.40 m 안으로 들어가면
+    제어기 wall_pass_limit이 2.6 m/s로 묶는다. 선택 경로 1.5 m 안에 장애물이 없을 때만
+    횡 오프셋을 레이싱라인 쪽으로 당기고, plan_clear와 벽 0.40 m를 통과한 경우에만 쓴다.
+    장애물을 피하는 중의 경로는 그대로다. 종료 시 당긴 횟수(wall_pulls)를 출력한다.
+    
+    측정은 앞 커밋과 같다(두 변경을 함께 넣은 판으로 측정, 따로 재지 않았다).
+    장애물이 있을 때도 당긴 판은 벽 충돌 2건으로 버렸다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/entry.py   |  1 +
+ berlin_racing/planner.py | 43 +++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 44 insertions(+)
+
+commit 294ef6b4d96f6bddc79588cddcc5009f7094aae7
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Tue Dec 8 15:58:26 2026 +0900
+
+    feat(controller): 장애물 없는 길에서 굽이 진입 제동 가정을 3 → 4.5 m/s²로 (이석규)
+    
+    grip_speed_limit의 굽이 진입 한계가 제동 3 m/s²를 가정해 직선 끝에서 일찍 감속했다.
+    앞 10 m 경로 1.5 m 안에 추적 장애물이 없을 때만 4.5 m/s²로 올리고, 장애물 근처는
+    3 m/s² 그대로 둔다(장애물 근처까지 올린 판은 2031/5 헤어핀에서 정지했다).
+    
+    측정(다음 커밋의 wall_pulled와 함께 넣은 판, 시뮬레이션): 같은 조건 최고 랩이
+    이전보다 0.2~0.8초 짧다. 장애물 0개 랩 9.38~9.84초. seed 2051~2070 20조건 10랩은
+    15/20(출발선 직후 벽 충돌 4건, 뒤 커밋의 감속 제한과 속도 관측기에서 해결).
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+commit f4af381156a6e7be87f8bf4eb659639e84544bf3
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Dec 6 10:09:19 2026 +0900
+
+    docs: wall_pass_limit 설명과 20조건 시험 결과 추가 (이석규)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/README.md          |  5 +++--
+ docs/lsk_berlin_speed_results.md | 15 +++++++++++++++
+ 2 files changed, 18 insertions(+), 2 deletions(-)
+
+commit 1494e744d82cd9fc391c7b8cbde6754cd6e814e5
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Dec 6 10:09:17 2026 +0900
+
+    feat(controller): 벽에 붙는 회피 경로에서 미리 감속하는 wall_pass_limit 추가 (이석규)
+    
+    앞 6 m 경로가 벽에서 0.40 m 안쪽으로 지나면 그 지점에서 2.6 m/s가 되도록 3 m/s²로 감속한다.
+    레이싱라인은 벽에서 0.44 m 이상이라 장애물 회피 경로에만 걸린다.
+    berlin 20조건 x 10랩 시뮬레이션에서 충돌 0, 18/20 완주.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+commit 249bd34da17c9b3bb0cbd30cd478cec9f4265dae
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Fri Dec 4 14:10:21 2026 +0900
+
+    docs: 후진 제거 뒤 시험 결과와 README 갱신 (이석규)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/README.md          |  7 ++++---
+ docs/lsk_berlin_speed_results.md | 26 ++++++++++++++++++++++++--
+ 2 files changed, 28 insertions(+), 5 deletions(-)
+
+commit 48c264a2751a112227fa0f5ef7fb90f46a80e175
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Fri Dec 4 14:10:21 2026 +0900
+
+    fix(controller): 평가 기준에 맞춰 후진 탈출 제거, 전진 출발과 앞끝 검사 보강 (이석규)
+    
+    - reverse_recovery, routeless_escape, reverse_arc 삭제
+    - 정지 출발은 차체 여유를 최대 1.5 cm까지 써서 앞으로만 (0.030 m 하한 유지)
+    - box_clear에 앞 0.32 m 원 추가, forward_recovery는 충돌 박스 앞끝(0.435 m)으로 검사
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 101 +++-----------------------------------------
+ berlin_racing/motion.py     |   3 +-
+ berlin_racing/planner.py    |  36 +++++++++-------
+ 3 files changed, 30 insertions(+), 110 deletions(-)
+
+commit 7e197f4507430250e577f7f904f6512827a2fad3
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Thu Dec 3 10:38:18 2026 +0900
+
+    docs: 앞끝·후진·시야 수정 뒤 10랩 시험 결과와 README 갱신 (이석규)
+    
+    - 결과 문서에 수정한 함수 목록, 10조건 x 10랩 비교표(평균 11.37 -> 11.13 s,
+      100랩 무충돌), 무효 처리한 런과 남은 문제를 추가
+    - README 정지 탈출 절에 routeless_escape, 0.435 m 앞끝, 8 m 시야 범위 설명 추가
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/README.md          |  5 +++++
+ docs/lsk_berlin_speed_results.md | 38 ++++++++++++++++++++++++++++++--------
+ 2 files changed, 35 insertions(+), 8 deletions(-)
+
+commit e1ea9d02f88dcaabc06f9ada98a0914eca0ac7eb
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Thu Dec 3 10:37:33 2026 +0900
+
+    feat(controller): 장애물이 없는 구간에서 시야 속도제한 범위를 8 m로 (이석규)
+    
+    sight_speed_limit의 시야 범위가 현재 속도의 정지거리를 따라가서, 직선에서도
+    가속이 한 단계씩 늦게 풀렸다. 앞 8 m 안에 장애물(1.2 m 이내)이 없으면 시야
+    범위를 8 m로 고정하고, 장애물 근처에서는 기존처럼 속도에 따라 넓힌다.
+    
+    검증(berlin, 장애물 1/3/5, 10조건 x 10랩): 100랩 무충돌,
+    10조건 평균 11.37 s -> 11.13 s, 최고 랩 9.54 s.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 13 +++++++++----
+ 1 file changed, 9 insertions(+), 4 deletions(-)
+
+commit 38140a0111e4296284621b28b415f737f70ba6ac
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Thu Dec 3 10:37:21 2026 +0900
+
+    fix(controller): 후진 탈출 안정화와 경로 없음 상황 후진 탈출 추가 (이석규)
+    
+    - reverse_recovery: 후진 속도 -0.40 -> -0.25 m/s, 정지 여유를 0.10 m로 고정
+      (odometry 속도가 0 이상으로 잘려 후진 중 속도 기반 여유가 0이 되던 문제)
+    - 후진을 거절했을 때 stall 타이머를 다시 시작해 재시도
+    - routeless_escape(신규): 플래너가 경로를 못 찾고 멈췄을 때, 같은 footprint
+      검사를 거친 후진 호를 트랙 방향으로 골라 빠져나온다
+    
+    검증(berlin, 장애물 1/3/5, 10조건 x 10랩): 100랩 무충돌, 후진 탈출 2회 동작.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 30 ++++++++++++++++++++++++++++--
+ 1 file changed, 28 insertions(+), 2 deletions(-)
+
+commit c8fe58fa2c4e0fdfa03dbc3b62adb42b60cd0a18
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Thu Dec 3 10:36:59 2026 +0900
+
+    fix(controller): 차체 앞끝을 시뮬레이터 충돌 박스(0.435 m)에 맞춤 (이석규)
+    
+    시뮬레이터 충돌 검사는 차체 앞끝을 레이저 오프셋 0.27 m + (lf+lr)/2 0.165 m
+    = 0.435 m로 본다. 기존 controller는 0.29 m로 가정해 앞쪽 여유를 과대평가했다.
+    
+    - footprint_margin: 앞끝 표본점과 장애물 거리 계산을 0.435 m 기준으로
+    - motion.Course.pullaway_nose: sim_params의 lf/lr로 같은 앞끝 계산
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 10 ++++++----
+ berlin_racing/motion.py     |  3 ++-
+ 2 files changed, 8 insertions(+), 5 deletions(-)
+
+commit 33778be7520970bfd60506ccc11a65f1852e6d25
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Wed Dec 2 11:28:25 2026 +0900
+
+    docs: 속도 제한과 정지 탈출 시험 결과와 README 절 추가 (이석규)
+    
+    - berlin_racing/README.md에 "속도 제한과 정지 탈출 (이석규)" 절 추가
+    - docs/lsk_berlin_speed_results.md: 바꾼 함수 표, 10랩 24런(240랩) 무충돌 결과,
+      센서 노이즈 시험, 같은 환경 비교, 탈락 후보, 남은 문제
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/README.md          |  15 ++++++
+ docs/lsk_berlin_speed_results.md | 107 +++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 122 insertions(+)
+
+commit 10d0041f51e2ab97b5273d4f4031c58f939c6f91
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Wed Dec 2 11:28:25 2026 +0900
+
+    feat(controller): sight_speed_limit 함수로 보이는 거리 안에서 멈출 수 있는 속도 제한
+    
+    LiDAR로 실제 보이는 경로 거리 안에서 멈출 수 있는 속도로 명령을 제한한다(이석규 담당).
+    - 감속 8 m/s^2, 여유 0.9 m, 하한 2 m/s
+    - 경로점을 향한 빔이 0.3 m 이상 짧게 끝나면 가려진 것으로 보고, 첫 가려진 점까지를 시야 거리로 쓴다.
+    - 좌표나 구간 하드코딩이 없는 일반 규칙이다.
+    같은 환경 10조건 10랩: 이 제한이 없으면 8/10, 있으면 10/10 무충돌 완주.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 31 +++++++++++++++++++++++++++++--
+ 1 file changed, 29 insertions(+), 2 deletions(-)
+
+commit af1c2dda8dd803f384be0f7512a98c3ecb878486
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Wed Dec 2 11:28:24 2026 +0900
+
+    fix(planner): 조향으로 못 따라가는 급커브에서 넓은 경로 선택
+    
+    현재 경로의 곡률이 1.25 1/m를 넘으면 조향으로 따라갈 수 없으므로,
+    더 넓게 도는 후보를 시간 비교 없이 고른다(plan 함수, 수정: 이석규).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/planner.py | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+commit c3d179bc5177f935fa4c50af9a5eab2356204020
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Wed Dec 2 11:28:24 2026 +0900
+
+    fix(controller): 정지 상태 근거리 스캔 검사, 바퀴 미리 돌리기, reverse_recovery 후진 탈출 추가
+    
+    - 저속 출발 검사에서 추적 장애물뿐 아니라 근거리 원시 스캔으로도 차체 여유를 본다
+      (가까운 상자가 추적에서 빠지는 경우 대비).
+    - 출발 방향 후보를 5개로 늘리고, 출발할 수 없으면 여유가 가장 큰 쪽으로 바퀴를 미리 돌린다.
+    - 계속 막히면 reverse_recovery(이석규 담당)가 5 cm마다 차체 여유를 확인한 원호로
+      최대 0.30 m 후진한다. 원호는 경로 방향과 가장 잘 맞는 것을 고른다.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 89 ++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 84 insertions(+), 5 deletions(-)
+
+commit 072e1b2c969da466cf78a85d2208e9fea5674636
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Wed Dec 2 11:28:23 2026 +0900
+
+    feat(controller): grip_speed_limit 함수로 최종 속도 제한 분리와 조정
+    
+    tick 끝의 최종 속도 제한을 grip_speed_limit 함수(이석규 담당)로 분리했다.
+    - 열린 굽은길은 마찰의 0.95까지 쓰고, 조향 한계에 가까운 급커브(곡률 0.85->1.05)는 0.58로 낮춘다.
+    - 앞 경로에 장애물이 없고 6.5 m/s 미만이면 열린 굽은길에 최대 0.15를 더 쓰고,
+      도로보다 큰 순간 조향 보정만으로 속도를 정하지 않는다.
+    - 가속 경사는 측정 속도 기준(+1.9 m/s, 9.5 m/s^2)으로 바꿔 시뮬레이터 속도 루프가 최대 가속을 쓰게 했다.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ berlin_racing/controller.py | 43 +++++++++++++++++++++++++++++++++----------
+ 1 file changed, 33 insertions(+), 10 deletions(-)
+
+commit caa94e3ef1cb81a7685a322958d1c9166b6c3e11
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sun Nov 29 16:15:47 2026 +0900
+
+    docs: Berlin 공통 9조건 채점 결과와 초기화 기록 추가
+
+ docs/berlin_racing_results.md | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+commit 5dee887521a39abd3230835aa0c495848f8ba3c9
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sun Nov 29 16:03:06 2026 +0900
+
+    docs: Berlin 연속 장애물 구간 수정 전후와 단독 주행 결과 기록
+
+ docs/berlin_racing_results.md | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+commit a95ec95ada238970cb578c534bcb223c675a06e6
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sun Nov 29 16:02:14 2026 +0900
+
+    fix(planner): 연속 장애물 사이에서 끝까지 통과할 경로 탐색
+
+ berlin_racing/planner.py | 49 ++++++++++++++++++++++++++----------------------
+ 1 file changed, 27 insertions(+), 22 deletions(-)
+
+commit 3f1d83b19127f54d1eedc67ebc8a2d547c4ffd1a
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sun Nov 29 16:02:08 2026 +0900
+
+    fix(controller): 급커브 재가속 제한과 저속 차체 여유 계산 개선
+
+ berlin_racing/controller.py | 37 +++++++++++++++++++++++++++++++------
+ 1 file changed, 31 insertions(+), 6 deletions(-)
+
+commit b7c429c5b79a632f266b3cf870de804a1c518b6d
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sun Nov 29 13:25:48 2026 +0900
+
+    docs: Berlin 재출발 2차 수정 시험 기록
+
+ docs/berlin_racing_results.md | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+commit 9aa3ce91bdee1e5defb21295691634cd00be95cb
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sun Nov 29 13:25:48 2026 +0900
+
+    fix(planner): 저속 회피 재탐색과 차체 안전 검사 보강
+
+ berlin_racing/controller.py |  23 +++++--
+ berlin_racing/entry.py      |   2 +-
+ berlin_racing/motion.py     |   4 +-
+ berlin_racing/planner.py    | 163 ++++++++++++++++++++++++++++++++++++++++++--
+ 4 files changed, 177 insertions(+), 15 deletions(-)
+
+commit 71de9e8100c5ce461dd08a69608097eb30cc716d
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sat Nov 28 02:31:44 2026 +0900
+
+    docs: Berlin 실행법과 자체 시험 결과 추가
+
+ berlin_racing/README.md       | 71 +++++++++++++++++++++++++++++++++++++++++++
+ docs/berlin_racing_results.md | 65 +++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 136 insertions(+)
+
+commit 9177beb51097ad01291e9da61b8e2148b5724ade
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sat Nov 28 02:31:44 2026 +0900
+
+    feat(localization): LiDAR 속도를 EKF에 연결
+
+ berlin_racing/launch_config.py |  69 ++++++++++++++++
+ sensor_speed_odom.py           | 180 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 249 insertions(+)
+
+commit aeb2b34c425cdb6c3b5553d17f89983011dc1c8d
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Sat Nov 28 02:31:43 2026 +0900
+
+    feat(planner): Berlin 연속 장애물 회피 추가
+
+ berlin_racing/__init__.py   |   1 +
+ berlin_racing/controller.py | 773 ++++++++++++++++++++++++++++++++++++++++++++
+ berlin_racing/entry.py      |  80 +++++
+ berlin_racing/motion.py     | 128 ++++++++
+ berlin_racing/obstacles.py  |  58 ++++
+ berlin_racing/perception.py | 367 +++++++++++++++++++++
+ berlin_racing/planner.py    | 465 ++++++++++++++++++++++++++
+ berlin_racing/topics.py     |   6 +
+ berlin_trajectory_driver.py |   6 +
+ 9 files changed, 1884 insertions(+)
+
+commit fd4d7a9ee4e6c4ddf95ba934169e8a2337a79868
+Author: Garam100 <backgaram123@gmail.comm>
+Date:   Thu Nov 26 21:49:30 2026 +0900
+
+    docs: readme에 팀 규칙 설정
+
+ README.md | 136 +++++++++++++++++++++++++++++++-------------------------------
+ 1 file changed, 69 insertions(+), 67 deletions(-)
+
+commit 5d30b6c4dee610eb963d05263bc366a944d39060
+Author: Garam100 <backgaram123@gmail.comm>
+Date:   Thu Nov 26 21:38:48 2026 +0900
+
+    chore: berlin 평가 맵 추가
+
+ stack_master/maps/berlin/berlin.png            | Bin 0 -> 2606 bytes
+ stack_master/maps/berlin/berlin.yaml           |   9 +++++++++
+ stack_master/maps/berlin/global_waypoints.json |   1 +
+ stack_master/maps/berlin/speed_scaling.yaml    |   3 +++
+ 4 files changed, 13 insertions(+)
+
+commit c010cc60e7248ba7a93c147ec19b2735b2a5e4c5
+Author: Garam100 <backgaram123@gmail.comm>
+Date:   Thu Nov 26 21:28:57 2026 +0900
+
+    base-forza_full
+
+ .activate_forza.sh                                 |      5 +
+ .devcontainer/Dockerfile                           |     47 +
+ .devcontainer/Dockerfile.arm                       |     49 +
+ .devcontainer/Dockerfile.x86                       |     47 +
+ .devcontainer/devcontainer.json                    |     55 +
+ .devcontainer/xauth_setup.sh                       |      8 +
+ .docker_utils/.gitkeep                             |      0
+ .docker_utils/README.md                            |    220 +
+ .docker_utils/README_GUI.md                        |     70 +
+ .docker_utils/main_attach_dock.sh                  |      5 +
+ .docker_utils/main_dock.sh                         |     24 +
+ .docker_utils/sec_dock.sh                          |      8 +
+ .gitignore                                         |     22 +
+ .gitmodules                                        |     19 +
+ .install_utils/bashrc/.bashrc_forzaeth             |      6 +
+ .install_utils/bashrc/.bashrc_git                  |      9 +
+ .install_utils/f110_sim_setup.sh                   |     13 +
+ .install_utils/gb_opt_setup.sh                     |      4 +
+ .install_utils/linux_req/linux_req.txt             |     23 +
+ .install_utils/post_create_command.sh              |     29 +
+ .install_utils/python_req.txt                      |     27 +
+ README.md                                          |     87 +
+ .../.github/ISSUE_TEMPLATE/bug_report.md           |     38 +
+ .../.github/ISSUE_TEMPLATE/feature_request.md      |     20 +
+ .../f1tenth_gym/.github/workflows/ci.yml           |     29 +
+ .../f1tenth_gym/.github/workflows/docker.yml       |     21 +
+ base_system/f110_simulator/f1tenth_gym/.gitignore  |     11 +
+ base_system/f110_simulator/f1tenth_gym/Dockerfile  |     57 +
+ base_system/f110_simulator/f1tenth_gym/LICENSE     |     21 +
+ base_system/f110_simulator/f1tenth_gym/README.md   |     63 +
+ .../f110_simulator/f1tenth_gym/docs/Doxyfile       |     11 +
+ .../f110_simulator/f1tenth_gym/docs/Makefile       |     20 +
+ .../f1tenth_gym/docs/_static/css/custom.css        |    651 +
+ .../f1tenth_gym/docs/_static/js/custom.js          |     48 +
+ .../f1tenth_gym/docs/api/base_classes.rst          |     11 +
+ .../f1tenth_gym/docs/api/collision_models.rst      |      7 +
+ .../f1tenth_gym/docs/api/dynamic_models.rst        |      7 +
+ .../f110_simulator/f1tenth_gym/docs/api/env.rst    |      7 +
+ .../f1tenth_gym/docs/api/laser_models.rst          |      7 +
+ .../f110_simulator/f1tenth_gym/docs/api/obv.rst    |     14 +
+ .../f1tenth_gym/docs/api/rendering.rst             |      7 +
+ .../f1tenth_gym/docs/assets/docker_logo.png        |    Bin 0 -> 9943 bytes
+ .../f1tenth_gym/docs/assets/f110cover.png          |    Bin 0 -> 287921 bytes
+ .../f1tenth_gym/docs/assets/f1_stickers_01.png     |    Bin 0 -> 24592 bytes
+ .../f1tenth_gym/docs/assets/f1_stickers_02.png     |    Bin 0 -> 209342 bytes
+ .../f1tenth_gym/docs/assets/f1tenth_gym.svg        |      9 +
+ .../f1tenth_gym/docs/assets/f1tenth_gym_color.svg  |      9 +
+ .../f110_simulator/f1tenth_gym/docs/assets/gym.svg |     46 +
+ .../f1tenth_gym/docs/assets/pip_logo.svg           |      1 +
+ .../f1tenth_gym/docs/basic_usage.rst               |     50 +
+ .../f110_simulator/f1tenth_gym/docs/conf.py        |     88 +
+ .../f1tenth_gym/docs/customized_usage.rst          |    165 +
+ .../f1tenth_gym/docs/html/annotated.html           |    111 +
+ .../f110_simulator/f1tenth_gym/docs/html/bc_s.png  |    Bin 0 -> 676 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/bdwn.png  |    Bin 0 -> 147 bytes
+ .../f1tenth_gym/docs/html/classes.html             |    118 +
+ ...envs_1_1base__classes_1_1_race_car-members.html |    110 +
+ ..._gym_1_1envs_1_1base__classes_1_1_race_car.html |    538 +
+ ...__gym_1_1envs_1_1base__classes_1_1_race_car.png |    Bin 0 -> 671 bytes
+ ..._1_1base__classes_1_1_race_car__coll__graph.map |      4 +
+ ..._1_1base__classes_1_1_race_car__coll__graph.md5 |      1 +
+ ..._1_1base__classes_1_1_race_car__coll__graph.png |    Bin 0 -> 4645 bytes
+ ...1base__classes_1_1_race_car__inherit__graph.map |      4 +
+ ...1base__classes_1_1_race_car__inherit__graph.md5 |      1 +
+ ...1base__classes_1_1_race_car__inherit__graph.png |    Bin 0 -> 4645 bytes
+ ...nvs_1_1base__classes_1_1_simulator-members.html |     97 +
+ ...gym_1_1envs_1_1base__classes_1_1_simulator.html |    394 +
+ ..._gym_1_1envs_1_1base__classes_1_1_simulator.png |    Bin 0 -> 678 bytes
+ ...1_1base__classes_1_1_simulator__coll__graph.map |      4 +
+ ...1_1base__classes_1_1_simulator__coll__graph.md5 |      1 +
+ ...1_1base__classes_1_1_simulator__coll__graph.png |    Bin 0 -> 4834 bytes
+ ...base__classes_1_1_simulator__inherit__graph.map |      4 +
+ ...base__classes_1_1_simulator__inherit__graph.md5 |      1 +
+ ...base__classes_1_1_simulator__inherit__graph.png |    Bin 0 -> 4834 bytes
+ ...lision__models_1_1_collision_tests-members.html |     92 +
+ ...s_1_1collision__models_1_1_collision_tests.html |    139 +
+ ...vs_1_1collision__models_1_1_collision_tests.png |    Bin 0 -> 876 bytes
+ ...on__models_1_1_collision_tests__coll__graph.map |      4 +
+ ...on__models_1_1_collision_tests__coll__graph.md5 |      1 +
+ ...on__models_1_1_collision_tests__coll__graph.png |    Bin 0 -> 4618 bytes
+ ..._models_1_1_collision_tests__inherit__graph.map |      4 +
+ ..._models_1_1_collision_tests__inherit__graph.md5 |      1 +
+ ..._models_1_1_collision_tests__inherit__graph.png |    Bin 0 -> 4618 bytes
+ ...1dynamic__models_1_1_dynamics_test-members.html |    105 +
+ ...1envs_1_1dynamic__models_1_1_dynamics_test.html |    178 +
+ ..._1envs_1_1dynamic__models_1_1_dynamics_test.png |    Bin 0 -> 890 bytes
+ ...amic__models_1_1_dynamics_test__coll__graph.map |      4 +
+ ...amic__models_1_1_dynamics_test__coll__graph.md5 |      1 +
+ ...amic__models_1_1_dynamics_test__coll__graph.png |    Bin 0 -> 4885 bytes
+ ...c__models_1_1_dynamics_test__inherit__graph.map |      4 +
+ ...c__models_1_1_dynamics_test__inherit__graph.md5 |      1 +
+ ...c__models_1_1_dynamics_test__inherit__graph.png |    Bin 0 -> 4885 bytes
+ ..._1_1envs_1_1f110__env_1_1_f110_env-members.html |    117 +
+ ...110__gym_1_1envs_1_1f110__env_1_1_f110_env.html |    470 +
+ ...f110__gym_1_1envs_1_1f110__env_1_1_f110_env.png |    Bin 0 -> 942 bytes
+ ...envs_1_1f110__env_1_1_f110_env__coll__graph.map |      5 +
+ ...envs_1_1f110__env_1_1_f110_env__coll__graph.md5 |      1 +
+ ...envs_1_1f110__env_1_1_f110_env__coll__graph.png |    Bin 0 -> 5514 bytes
+ ...s_1_1f110__env_1_1_f110_env__inherit__graph.map |      5 +
+ ...s_1_1f110__env_1_1_f110_env__inherit__graph.md5 |      1 +
+ ...s_1_1f110__env_1_1_f110_env__inherit__graph.png |    Bin 0 -> 5514 bytes
+ ..._1_1f110__env__backup_1_1_f110_env-members.html |    133 +
+ ..._1_1envs_1_1f110__env__backup_1_1_f110_env.html |    344 +
+ ...m_1_1envs_1_1f110__env__backup_1_1_f110_env.png |    Bin 0 -> 1062 bytes
+ ...f110__env__backup_1_1_f110_env__coll__graph.map |      5 +
+ ...f110__env__backup_1_1_f110_env__coll__graph.md5 |      1 +
+ ...f110__env__backup_1_1_f110_env__coll__graph.png |    Bin 0 -> 7347 bytes
+ ...0__env__backup_1_1_f110_env__inherit__graph.map |      5 +
+ ...0__env__backup_1_1_f110_env__inherit__graph.md5 |      1 +
+ ...0__env__backup_1_1_f110_env__inherit__graph.png |    Bin 0 -> 7347 bytes
+ ...aser__models_1_1_scan_simulator2_d-members.html |    108 +
+ ...nvs_1_1laser__models_1_1_scan_simulator2_d.html |    277 +
+ ...envs_1_1laser__models_1_1_scan_simulator2_d.png |    Bin 0 -> 822 bytes
+ ...__models_1_1_scan_simulator2_d__coll__graph.map |      4 +
+ ...__models_1_1_scan_simulator2_d__coll__graph.md5 |      1 +
+ ...__models_1_1_scan_simulator2_d__coll__graph.png |    Bin 0 -> 5204 bytes
+ ...odels_1_1_scan_simulator2_d__inherit__graph.map |      4 +
+ ...odels_1_1_scan_simulator2_d__inherit__graph.md5 |      1 +
+ ...odels_1_1_scan_simulator2_d__inherit__graph.png |    Bin 0 -> 5204 bytes
+ ...vs_1_1laser__models_1_1_scan_tests-members.html |     93 +
+ ...ym_1_1envs_1_1laser__models_1_1_scan_tests.html |    142 +
+ ...gym_1_1envs_1_1laser__models_1_1_scan_tests.png |    Bin 0 -> 775 bytes
+ ..._1laser__models_1_1_scan_tests__coll__graph.map |      4 +
+ ..._1laser__models_1_1_scan_tests__coll__graph.md5 |      1 +
+ ..._1laser__models_1_1_scan_tests__coll__graph.png |    Bin 0 -> 4911 bytes
+ ...aser__models_1_1_scan_tests__inherit__graph.map |      4 +
+ ...aser__models_1_1_scan_tests__inherit__graph.md5 |      1 +
+ ...aser__models_1_1_scan_tests__inherit__graph.png |    Bin 0 -> 4911 bytes
+ ...envs_1_1rendering_1_1_env_renderer-members.html |    106 +
+ ..._gym_1_1envs_1_1rendering_1_1_env_renderer.html |    531 +
+ ..._1_1rendering_1_1_env_renderer__coll__graph.map |      4 +
+ ..._1_1rendering_1_1_env_renderer__coll__graph.md5 |      1 +
+ ..._1_1rendering_1_1_env_renderer__coll__graph.png |    Bin 0 -> 4378 bytes
+ ...1rendering_1_1_env_renderer__inherit__graph.map |      4 +
+ ...1rendering_1_1_env_renderer__inherit__graph.md5 |      1 +
+ ...1rendering_1_1_env_renderer__inherit__graph.png |    Bin 0 -> 4378 bytes
+ ...lision__checks_1_1_collision_tests-members.html |     91 +
+ ...t_1_1collision__checks_1_1_collision_tests.html |    136 +
+ ...st_1_1collision__checks_1_1_collision_tests.png |    Bin 0 -> 906 bytes
+ ...on__checks_1_1_collision_tests__coll__graph.map |      4 +
+ ...on__checks_1_1_collision_tests__coll__graph.md5 |      1 +
+ ...on__checks_1_1_collision_tests__coll__graph.png |    Bin 0 -> 5073 bytes
+ ..._checks_1_1_collision_tests__inherit__graph.map |      4 +
+ ..._checks_1_1_collision_tests__inherit__graph.md5 |      1 +
+ ..._checks_1_1_collision_tests__inherit__graph.png |    Bin 0 -> 5073 bytes
+ ..._1dynamics__test_1_1_dynamics_test-members.html |    105 +
+ ...ittest_1_1dynamics__test_1_1_dynamics_test.html |    178 +
+ ...nittest_1_1dynamics__test_1_1_dynamics_test.png |    Bin 0 -> 883 bytes
+ ...namics__test_1_1_dynamics_test__coll__graph.map |      4 +
+ ...namics__test_1_1_dynamics_test__coll__graph.md5 |      1 +
+ ...namics__test_1_1_dynamics_test__coll__graph.png |    Bin 0 -> 4626 bytes
+ ...ics__test_1_1_dynamics_test__inherit__graph.map |      4 +
+ ...ics__test_1_1_dynamics_test__inherit__graph.md5 |      1 +
+ ...ics__test_1_1_dynamics_test__inherit__graph.png |    Bin 0 -> 4626 bytes
+ ...nittest_1_1pyglet__test_1_1_camera-members.html |     98 +
+ ...gym_1_1unittest_1_1pyglet__test_1_1_camera.html |    255 +
+ ..._1_1pyglet__test_1_1_camera__inherit__graph.map |      4 +
+ ..._1_1pyglet__test_1_1_camera__inherit__graph.md5 |      1 +
+ ..._1_1pyglet__test_1_1_camera__inherit__graph.png |    Bin 0 -> 5903 bytes
+ ..._1pyglet__test_1_1_centered_camera-members.html |     98 +
+ ...ittest_1_1pyglet__test_1_1_centered_camera.html |    155 +
+ ...glet__test_1_1_centered_camera__coll__graph.map |      4 +
+ ...glet__test_1_1_centered_camera__coll__graph.md5 |      1 +
+ ...glet__test_1_1_centered_camera__coll__graph.png |    Bin 0 -> 5857 bytes
+ ...t__test_1_1_centered_camera__inherit__graph.map |      4 +
+ ...t__test_1_1_centered_camera__inherit__graph.md5 |      1 +
+ ...t__test_1_1_centered_camera__inherit__graph.png |    Bin 0 -> 5857 bytes
+ ...st_1_1pyglet__test__camera_1_1_app-members.html |     97 +
+ ..._1unittest_1_1pyglet__test__camera_1_1_app.html |    154 +
+ ..._1pyglet__test__camera_1_1_app__coll__graph.map |      4 +
+ ..._1pyglet__test__camera_1_1_app__coll__graph.md5 |      1 +
+ ..._1pyglet__test__camera_1_1_app__coll__graph.png |    Bin 0 -> 5726 bytes
+ ...yglet__test__camera_1_1_app__inherit__graph.map |      4 +
+ ...yglet__test__camera_1_1_app__inherit__graph.md5 |      1 +
+ ...yglet__test__camera_1_1_app__inherit__graph.png |    Bin 0 -> 5726 bytes
+ ...1_1scan__sim_1_1_scan_simulator2_d-members.html |    108 +
+ ...nittest_1_1scan__sim_1_1_scan_simulator2_d.html |    277 +
+ ...unittest_1_1scan__sim_1_1_scan_simulator2_d.png |    Bin 0 -> 758 bytes
+ ...can__sim_1_1_scan_simulator2_d__coll__graph.map |      4 +
+ ...can__sim_1_1_scan_simulator2_d__coll__graph.md5 |      1 +
+ ...can__sim_1_1_scan_simulator2_d__coll__graph.png |    Bin 0 -> 5160 bytes
+ ...__sim_1_1_scan_simulator2_d__inherit__graph.map |      4 +
+ ...__sim_1_1_scan_simulator2_d__inherit__graph.md5 |      1 +
+ ...__sim_1_1_scan_simulator2_d__inherit__graph.png |    Bin 0 -> 5160 bytes
+ ...ittest_1_1scan__sim_1_1_scan_tests-members.html |     93 +
+ ...ym_1_1unittest_1_1scan__sim_1_1_scan_tests.html |    142 +
+ ...gym_1_1unittest_1_1scan__sim_1_1_scan_tests.png |    Bin 0 -> 757 bytes
+ ...st_1_1scan__sim_1_1_scan_tests__coll__graph.map |      4 +
+ ...st_1_1scan__sim_1_1_scan_tests__coll__graph.md5 |      1 +
+ ...st_1_1scan__sim_1_1_scan_tests__coll__graph.png |    Bin 0 -> 4768 bytes
+ ...1_1scan__sim_1_1_scan_tests__inherit__graph.map |      4 +
+ ...1_1scan__sim_1_1_scan_tests__inherit__graph.md5 |      1 +
+ ...1_1scan__sim_1_1_scan_tests__inherit__graph.png |    Bin 0 -> 4768 bytes
+ .../f1tenth_gym/docs/html/closed.png               |    Bin 0 -> 132 bytes
+ .../html/dir_0d9aa0052a6017cb7aea189bf393af42.html |     84 +
+ .../html/dir_70fc25f479e8e19f7e6bd12b95eca2dc.html |     80 +
+ .../html/dir_87aab0849a7ff80b67f27d7f0ecafd88.html |     80 +
+ .../html/dir_cc06cd2fc16f827f09405fcedd02c7bb.html |     84 +
+ .../f110_simulator/f1tenth_gym/docs/html/doc.png   |    Bin 0 -> 746 bytes
+ .../f1tenth_gym/docs/html/doxygen.css              |   1771 +
+ .../f1tenth_gym/docs/html/doxygen.png              |    Bin 0 -> 3779 bytes
+ .../f1tenth_gym/docs/html/doxygen.svg              |     26 +
+ .../f1tenth_gym/docs/html/dynsections.js           |    120 +
+ .../f1tenth_gym/docs/html/folderclosed.png         |    Bin 0 -> 616 bytes
+ .../f1tenth_gym/docs/html/folderopen.png           |    Bin 0 -> 597 bytes
+ .../f1tenth_gym/docs/html/functions.html           |    200 +
+ .../f1tenth_gym/docs/html/functions_func.html      |    200 +
+ .../f1tenth_gym/docs/html/graph_legend.html        |    136 +
+ .../f1tenth_gym/docs/html/graph_legend.md5         |      1 +
+ .../f1tenth_gym/docs/html/graph_legend.png         |    Bin 0 -> 20608 bytes
+ .../f1tenth_gym/docs/html/hierarchy.html           |    105 +
+ .../f1tenth_gym/docs/html/index.html               |     76 +
+ .../f1tenth_gym/docs/html/inherit_graph_0.map      |      7 +
+ .../f1tenth_gym/docs/html/inherit_graph_0.md5      |      1 +
+ .../f1tenth_gym/docs/html/inherit_graph_0.png      |    Bin 0 -> 18513 bytes
+ .../f1tenth_gym/docs/html/inherit_graph_1.map      |      9 +
+ .../f1tenth_gym/docs/html/inherit_graph_1.md5      |      1 +
+ .../f1tenth_gym/docs/html/inherit_graph_1.png      |    Bin 0 -> 29112 bytes
+ .../f1tenth_gym/docs/html/inherit_graph_2.map      |      6 +
+ .../f1tenth_gym/docs/html/inherit_graph_2.md5      |      1 +
+ .../f1tenth_gym/docs/html/inherit_graph_2.png      |    Bin 0 -> 8565 bytes
+ .../f1tenth_gym/docs/html/inherit_graph_3.map      |      5 +
+ .../f1tenth_gym/docs/html/inherit_graph_3.md5      |      1 +
+ .../f1tenth_gym/docs/html/inherit_graph_3.png      |    Bin 0 -> 7298 bytes
+ .../f1tenth_gym/docs/html/inherit_graph_4.map      |      4 +
+ .../f1tenth_gym/docs/html/inherit_graph_4.md5      |      1 +
+ .../f1tenth_gym/docs/html/inherit_graph_4.png      |    Bin 0 -> 3393 bytes
+ .../f1tenth_gym/docs/html/inherits.html            |    121 +
+ .../f110_simulator/f1tenth_gym/docs/html/jquery.js |     35 +
+ .../f110_simulator/f1tenth_gym/docs/html/menu.js   |     50 +
+ .../f1tenth_gym/docs/html/menudata.js              |     51 +
+ ...ef110__gym_1_1unittest_1_1random__trackgen.html |    111 +
+ .../f1tenth_gym/docs/html/namespaces.html          |    105 +
+ .../f110_simulator/f1tenth_gym/docs/html/nav_f.png |    Bin 0 -> 153 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/nav_g.png |    Bin 0 -> 95 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/nav_h.png |    Bin 0 -> 98 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/open.png  |    Bin 0 -> 123 bytes
+ .../f1tenth_gym/docs/html/search/all_0.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_0.js          |      5 +
+ .../f1tenth_gym/docs/html/search/all_1.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_1.js          |      4 +
+ .../f1tenth_gym/docs/html/search/all_2.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_2.js          |      8 +
+ .../f1tenth_gym/docs/html/search/all_3.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_3.js          |      4 +
+ .../f1tenth_gym/docs/html/search/all_4.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_4.js          |      4 +
+ .../f1tenth_gym/docs/html/search/all_5.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_5.js          |      4 +
+ .../f1tenth_gym/docs/html/search/all_6.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_6.js          |      4 +
+ .../f1tenth_gym/docs/html/search/all_7.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_7.js          |      4 +
+ .../f1tenth_gym/docs/html/search/all_8.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_8.js          |      8 +
+ .../f1tenth_gym/docs/html/search/all_9.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_9.js          |      4 +
+ .../f1tenth_gym/docs/html/search/all_a.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_a.js          |      7 +
+ .../f1tenth_gym/docs/html/search/all_b.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_b.js          |      9 +
+ .../f1tenth_gym/docs/html/search/all_c.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_c.js          |      9 +
+ .../f1tenth_gym/docs/html/search/all_d.html        |     30 +
+ .../f1tenth_gym/docs/html/search/all_d.js          |      4 +
+ .../f1tenth_gym/docs/html/search/classes_0.html    |     30 +
+ .../f1tenth_gym/docs/html/search/classes_0.js      |      4 +
+ .../f1tenth_gym/docs/html/search/classes_1.html    |     30 +
+ .../f1tenth_gym/docs/html/search/classes_1.js      |      6 +
+ .../f1tenth_gym/docs/html/search/classes_2.html    |     30 +
+ .../f1tenth_gym/docs/html/search/classes_2.js      |      4 +
+ .../f1tenth_gym/docs/html/search/classes_3.html    |     30 +
+ .../f1tenth_gym/docs/html/search/classes_3.js      |      4 +
+ .../f1tenth_gym/docs/html/search/classes_4.html    |     30 +
+ .../f1tenth_gym/docs/html/search/classes_4.js      |      4 +
+ .../f1tenth_gym/docs/html/search/classes_5.html    |     30 +
+ .../f1tenth_gym/docs/html/search/classes_5.js      |      4 +
+ .../f1tenth_gym/docs/html/search/classes_6.html    |     30 +
+ .../f1tenth_gym/docs/html/search/classes_6.js      |      6 +
+ .../f1tenth_gym/docs/html/search/close.png         |    Bin 0 -> 273 bytes
+ .../f1tenth_gym/docs/html/search/close.svg         |     31 +
+ .../f1tenth_gym/docs/html/search/functions_0.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_0.js    |      5 +
+ .../f1tenth_gym/docs/html/search/functions_1.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_1.js    |      5 +
+ .../f1tenth_gym/docs/html/search/functions_2.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_2.js    |      4 +
+ .../f1tenth_gym/docs/html/search/functions_3.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_3.js    |      4 +
+ .../f1tenth_gym/docs/html/search/functions_4.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_4.js    |      8 +
+ .../f1tenth_gym/docs/html/search/functions_5.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_5.js    |      4 +
+ .../f1tenth_gym/docs/html/search/functions_6.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_6.js    |      6 +
+ .../f1tenth_gym/docs/html/search/functions_7.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_7.js    |      6 +
+ .../f1tenth_gym/docs/html/search/functions_8.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_8.js    |      9 +
+ .../f1tenth_gym/docs/html/search/functions_9.html  |     30 +
+ .../f1tenth_gym/docs/html/search/functions_9.js    |      4 +
+ .../f1tenth_gym/docs/html/search/mag_sel.png       |    Bin 0 -> 465 bytes
+ .../f1tenth_gym/docs/html/search/mag_sel.svg       |     74 +
+ .../f1tenth_gym/docs/html/search/namespaces_0.html |     37 +
+ .../f1tenth_gym/docs/html/search/namespaces_0.js   |      4 +
+ .../f1tenth_gym/docs/html/search/nomatches.html    |     12 +
+ .../f1tenth_gym/docs/html/search/search.css        |    271 +
+ .../f1tenth_gym/docs/html/search/search.js         |    814 +
+ .../f1tenth_gym/docs/html/search/search_l.png      |    Bin 0 -> 567 bytes
+ .../f1tenth_gym/docs/html/search/search_m.png      |    Bin 0 -> 158 bytes
+ .../f1tenth_gym/docs/html/search/search_r.png      |    Bin 0 -> 553 bytes
+ .../f1tenth_gym/docs/html/search/searchdata.js     |     21 +
+ .../f1tenth_gym/docs/html/splitbar.png             |    Bin 0 -> 314 bytes
+ .../f1tenth_gym/docs/html/sync_off.png             |    Bin 0 -> 853 bytes
+ .../f1tenth_gym/docs/html/sync_on.png              |    Bin 0 -> 845 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/tab_a.png |    Bin 0 -> 142 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/tab_b.png |    Bin 0 -> 169 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/tab_h.png |    Bin 0 -> 177 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/tab_s.png |    Bin 0 -> 184 bytes
+ .../f110_simulator/f1tenth_gym/docs/html/tabs.css  |      1 +
+ .../f110_simulator/f1tenth_gym/docs/index.rst      |     94 +
+ .../f1tenth_gym/docs/installation.rst              |     42 +
+ .../f110_simulator/f1tenth_gym/docs/make.bat       |     35 +
+ .../f110_simulator/f1tenth_gym/docs/reproduce.rst  |      6 +
+ .../f1tenth_gym/docs/requirements.txt              |      1 +
+ .../f1tenth_gym/docs/xml/____init_____8py.xml      |     19 +
+ .../f1tenth_gym/docs/xml/base__classes_8py.xml     |    510 +
+ ...__gym_1_1envs_1_1base__classes_1_1_race_car.xml |    603 +
+ ..._gym_1_1envs_1_1base__classes_1_1_simulator.xml |    365 +
+ ...vs_1_1collision__models_1_1_collision_tests.xml |    190 +
+ ..._1envs_1_1dynamic__models_1_1_dynamics_test.xml |    372 +
+ ...f110__gym_1_1envs_1_1f110__env_1_1_f110_env.xml |    741 +
+ ...m_1_1envs_1_1f110__env__backup_1_1_f110_env.xml |   1003 +
+ ...envs_1_1laser__models_1_1_scan_simulator2_d.xml |    482 +
+ ...gym_1_1envs_1_1laser__models_1_1_scan_tests.xml |    196 +
+ ...__gym_1_1envs_1_1rendering_1_1_env_renderer.xml |    552 +
+ ...st_1_1collision__checks_1_1_collision_tests.xml |    172 +
+ ...nittest_1_1dynamics__test_1_1_dynamics_test.xml |    372 +
+ ..._gym_1_1unittest_1_1pyglet__test_1_1_camera.xml |    365 +
+ ...nittest_1_1pyglet__test_1_1_centered_camera.xml |     92 +
+ ...1_1unittest_1_1pyglet__test__camera_1_1_app.xml |    336 +
+ ...unittest_1_1scan__sim_1_1_scan_simulator2_d.xml |    482 +
+ ...gym_1_1unittest_1_1scan__sim_1_1_scan_tests.xml |    196 +
+ .../f1tenth_gym/docs/xml/collision__checks_8py.xml |    311 +
+ .../f1tenth_gym/docs/xml/collision__models_8py.xml |    354 +
+ .../f1tenth_gym/docs/xml/combine.xslt              |     15 +
+ .../f1tenth_gym/docs/xml/compound.xsd              |   1187 +
+ .../xml/dir_0d9aa0052a6017cb7aea189bf393af42.xml   |     14 +
+ .../xml/dir_70fc25f479e8e19f7e6bd12b95eca2dc.xml   |     19 +
+ .../xml/dir_87aab0849a7ff80b67f27d7f0ecafd88.xml   |     19 +
+ .../xml/dir_cc06cd2fc16f827f09405fcedd02c7bb.xml   |     12 +
+ .../f1tenth_gym/docs/xml/dynamic__models_8py.xml   |    441 +
+ .../f1tenth_gym/docs/xml/dynamics__test_8py.xml    |    411 +
+ .../docs/xml/envs_2____init_____8py.xml            |     19 +
+ .../f1tenth_gym/docs/xml/f110__env_8py.xml         |    380 +
+ .../f1tenth_gym/docs/xml/f110__env__backup_8py.xml |    602 +
+ .../docs/xml/f110__gym_2____init_____8py.xml       |     19 +
+ .../docs/xml/f110__gym_2envs_2____init_____8py.xml |     19 +
+ .../xml/f110__gym_2unittest_2____init_____8py.xml  |     16 +
+ .../f110_simulator/f1tenth_gym/docs/xml/index.xml  |    572 +
+ .../f110_simulator/f1tenth_gym/docs/xml/index.xsd  |     67 +
+ .../f1tenth_gym/docs/xml/laser__models_8py.xml     |    596 +
+ .../f1tenth_gym/docs/xml/legacy__scan__gen_8py.xml |    116 +
+ .../f1tenth_gym/docs/xml/namespacef110__gym.xml    |     41 +
+ .../docs/xml/namespacef110__gym_1_1envs.xml        |     18 +
+ ...namespacef110__gym_1_1envs_1_1base__classes.xml |     13 +
+ ...spacef110__gym_1_1envs_1_1collision__models.xml |    292 +
+ ...mespacef110__gym_1_1envs_1_1dynamic__models.xml |    566 +
+ .../namespacef110__gym_1_1envs_1_1f110__env.xml    |     70 +
+ ...spacef110__gym_1_1envs_1_1f110__env__backup.xml |     12 +
+ ...namespacef110__gym_1_1envs_1_1laser__models.xml |    555 +
+ .../namespacef110__gym_1_1envs_1_1rendering.xml    |     70 +
+ .../docs/xml/namespacef110__gym_1_1unittest.xml    |     18 +
+ ...ef110__gym_1_1unittest_1_1collision__checks.xml |    266 +
+ ...pacef110__gym_1_1unittest_1_1dynamics__test.xml |    542 +
+ ...ef110__gym_1_1unittest_1_1legacy__scan__gen.xml |    384 +
+ ...espacef110__gym_1_1unittest_1_1pyglet__test.xml |    484 +
+ ...10__gym_1_1unittest_1_1pyglet__test__camera.xml |     42 +
+ ...cef110__gym_1_1unittest_1_1random__trackgen.xml |    204 +
+ ...namespacef110__gym_1_1unittest_1_1scan__sim.xml |    363 +
+ .../f1tenth_gym/docs/xml/namespacegym.xml          |     11 +
+ ...mespacegym_1_1envs_1_1unittest_1_1scan__sim.xml |     11 +
+ .../f1tenth_gym/docs/xml/namespacepyglet_1_1gl.xml |     11 +
+ .../f1tenth_gym/docs/xml/namespaceunittest.xml     |     11 +
+ .../f1tenth_gym/docs/xml/namespaceutils.xml        |     11 +
+ .../f1tenth_gym/docs/xml/pyglet__test_8py.xml      |    196 +
+ .../docs/xml/pyglet__test__camera_8py.xml          |    146 +
+ .../f1tenth_gym/docs/xml/random__trackgen_8py.xml  |    248 +
+ .../f1tenth_gym/docs/xml/rendering_8py.xml         |    352 +
+ .../f1tenth_gym/docs/xml/scan__sim_8py.xml         |    446 +
+ .../docs/xml/unittest_2____init_____8py.xml        |     16 +
+ .../f110_simulator/f1tenth_gym/docs/xml/xml.xsd    |     23 +
+ .../f1tenth_gym/examples/config_example_map.yaml   |     44 +
+ .../f1tenth_gym/examples/example_map.png           |    Bin 0 -> 35533 bytes
+ .../f1tenth_gym/examples/example_map.yaml          |      6 +
+ .../f1tenth_gym/examples/example_waypoints.csv     |    786 +
+ .../f1tenth_gym/examples/waypoint_follow.py        |    290 +
+ .../f1tenth_gym/gym/f110_gym/__init__.py           |      5 +
+ .../f1tenth_gym/gym/f110_gym/envs/__init__.py      |      5 +
+ .../f1tenth_gym/gym/f110_gym/envs/base_classes.py  |    681 +
+ .../gym/f110_gym/envs/collision_models.py          |    339 +
+ .../gym/f110_gym/envs/dynamic_models.py            |    426 +
+ .../f1tenth_gym/gym/f110_gym/envs/f110_env.py      |    408 +
+ .../gym/f110_gym/envs/f110_env_backup.py           |    586 +
+ .../f1tenth_gym/gym/f110_gym/envs/laser_models.py  |    654 +
+ .../f1tenth_gym/gym/f110_gym/envs/maps/berlin.png  |    Bin 0 -> 5142 bytes
+ .../f1tenth_gym/gym/f110_gym/envs/maps/berlin.yaml |      7 +
+ .../f1tenth_gym/gym/f110_gym/envs/maps/levine.pgm  |      4 +
+ .../f1tenth_gym/gym/f110_gym/envs/maps/levine.yaml |      7 +
+ .../f1tenth_gym/gym/f110_gym/envs/maps/skirk.png   |    Bin 0 -> 10705 bytes
+ .../f1tenth_gym/gym/f110_gym/envs/maps/skirk.yaml  |      7 +
+ .../gym/f110_gym/envs/maps/stata_basement.png      |    Bin 0 -> 23608 bytes
+ .../gym/f110_gym/envs/maps/stata_basement.yaml     |      6 +
+ .../f1tenth_gym/gym/f110_gym/envs/maps/vegas.png   |    Bin 0 -> 33269 bytes
+ .../f1tenth_gym/gym/f110_gym/envs/maps/vegas.yaml  |      7 +
+ .../f1tenth_gym/gym/f110_gym/envs/rendering.py     |    336 +
+ .../f1tenth_gym/gym/f110_gym/unittest/__init__.py  |      1 +
+ .../gym/f110_gym/unittest/collision_checks.py      |    296 +
+ .../gym/f110_gym/unittest/dynamics_test.py         |    396 +
+ .../gym/f110_gym/unittest/legacy_scan.npz          |    Bin 0 -> 244963 bytes
+ .../gym/f110_gym/unittest/legacy_scan_gen.py       |    102 +
+ .../gym/f110_gym/unittest/pyglet_test.py           |    180 +
+ .../gym/f110_gym/unittest/pyglet_test_camera.py    |    131 +
+ .../gym/f110_gym/unittest/random_trackgen.py       |    234 +
+ .../f1tenth_gym/gym/f110_gym/unittest/scan_sim.py  |    430 +
+ base_system/f110_simulator/f1tenth_gym/setup.py    |     17 +
+ .../.github/ISSUE_TEMPLATE/bug_report.md           |     38 +
+ .../.github/ISSUE_TEMPLATE/feature_request.md      |     20 +
+ .../f110_simulator/f1tenth_gym_ros/.gitignore      |    131 +
+ .../f110_simulator/f1tenth_gym_ros/Dockerfile      |     54 +
+ base_system/f110_simulator/f1tenth_gym_ros/LICENSE |     21 +
+ .../f110_simulator/f1tenth_gym_ros/README.md       |    160 +
+ .../f1tenth_gym_ros/config/ego_racecar.xacro       |    129 +
+ .../f1tenth_gym_ros/config/gym_bridge.rviz         |    238 +
+ .../f1tenth_gym_ros/config/opp_racecar.xacro       |    129 +
+ .../f110_simulator/f1tenth_gym_ros/config/sim.yaml |     63 +
+ .../f1tenth_gym_ros/docker-compose.yml             |     46 +
+ .../f1tenth_gym_ros/f1tenth_gym_ros.png            |    Bin 0 -> 54622 bytes
+ .../f1tenth_gym_ros/f1tenth_gym_ros/__init__.py    |      0
+ .../f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py  |    653 +
+ .../f1tenth_gym_ros/map_selection.py               |     29 +
+ .../f1tenth_gym_ros/launch/ego_racecar.xacro       |    129 +
+ .../f1tenth_gym_ros/launch/gym_bridge.rviz         |    238 +
+ .../f1tenth_gym_ros/launch/gym_bridge_launch.py    |    134 +
+ .../launch/gym_bridge_launch_test.py               |    109 +
+ .../f1tenth_gym_ros/launch/opp_racecar.xacro       |    129 +
+ .../f1tenth_gym_ros/maps/GLC_smile_small.png       |    Bin 0 -> 6031 bytes
+ .../f1tenth_gym_ros/maps/GLC_smile_small.yaml      |      9 +
+ .../f1tenth_gym_ros/maps/Spielberg_map.png         |    Bin 0 -> 62176 bytes
+ .../f1tenth_gym_ros/maps/Spielberg_map.yaml        |      6 +
+ .../f1tenth_gym_ros/maps/ekf_map.png               |    Bin 0 -> 1220672 bytes
+ .../f1tenth_gym_ros/maps/ekf_map.yaml              |      7 +
+ .../f110_simulator/f1tenth_gym_ros/maps/hall.png   |    Bin 0 -> 1494 bytes
+ .../f110_simulator/f1tenth_gym_ros/maps/hall.yaml  |      7 +
+ .../f1tenth_gym_ros/maps/hall_orig.png             |    Bin 0 -> 266367 bytes
+ .../f1tenth_gym_ros/maps/hall_orig.yaml            |      7 +
+ .../f110_simulator/f1tenth_gym_ros/maps/levine.png |    Bin 0 -> 13273 bytes
+ .../f1tenth_gym_ros/maps/levine.yaml               |      6 +
+ .../f1tenth_gym_ros/maps/map_2024.pgm              |      5 +
+ .../f1tenth_gym_ros/maps/map_2024.png              |    Bin 0 -> 8171 bytes
+ .../f1tenth_gym_ros/maps/map_2024.yaml             |      6 +
+ .../f1tenth_gym_ros/maps/map_2024_converted.png    |    Bin 0 -> 26619 bytes
+ .../f1tenth_gym_ros/maps/map_2024_converted.yaml   |      6 +
+ .../f110_simulator/f1tenth_gym_ros/maps/teras.png  |    Bin 0 -> 4140 bytes
+ .../f110_simulator/f1tenth_gym_ros/maps/teras.yaml |      7 +
+ .../f1tenth_gym_ros/maps/teras_map.png             |    Bin 0 -> 223170 bytes
+ .../f1tenth_gym_ros/maps/teras_map.yaml            |      7 +
+ .../f1tenth_gym_ros/maps/teras_orig.png            |    Bin 0 -> 150067 bytes
+ .../f1tenth_gym_ros/maps/teras_orig.yaml           |      7 +
+ .../f110_simulator/f1tenth_gym_ros/package.xml     |     34 +
+ .../f1tenth_gym_ros/resource/f1tenth_gym_ros       |      0
+ .../f110_simulator/f1tenth_gym_ros/setup.cfg       |      4 +
+ .../f110_simulator/f1tenth_gym_ros/setup.py        |     36 +
+ .../f1tenth_gym_ros/test/test_copyright.py         |     23 +
+ .../f1tenth_gym_ros/test/test_flake8.py            |     25 +
+ .../f1tenth_gym_ros/test/test_map_selection.py     |     75 +
+ .../f1tenth_gym_ros/test/test_pep257.py            |     23 +
+ .../.github/ISSUE_TEMPLATE/bug_report.md           |     38 +
+ .../.github/ISSUE_TEMPLATE/feature_request.md      |     20 +
+ base_system/f1tenth_system/.gitignore              |     38 +
+ base_system/f1tenth_system/.gitmodules             |      8 +
+ base_system/f1tenth_system/LICENSE                 |     21 +
+ base_system/f1tenth_system/README.md               |    121 +
+ .../f1tenth_system/ackermann_mux/.gitignore        |      1 +
+ .../f1tenth_system/ackermann_mux/CHANGELOG.rst     |     50 +
+ .../f1tenth_system/ackermann_mux/CMakeLists.txt    |     71 +
+ .../f1tenth_system/ackermann_mux/CONTRIBUTING.md   |     57 +
+ base_system/f1tenth_system/ackermann_mux/LICENSE   |    202 +
+ base_system/f1tenth_system/ackermann_mux/README.md |     10 +
+ .../ackermann_mux/config/ackermann_mux_locks.yaml  |     26 +
+ .../ackermann_mux/config/ackermann_mux_topics.yaml |     26 +
+ .../ackermann_mux/config/joystick.yaml             |     11 +
+ .../include/ackermann_mux/ackermann_mux.hpp        |    113 +
+ .../ackermann_mux/ackermann_mux_diagnostics.hpp    |     80 +
+ .../ackermann_mux_diagnostics_status.hpp           |     78 +
+ .../include/ackermann_mux/params_helpers.hpp       |     71 +
+ .../include/ackermann_mux/topic_handle.hpp         |    242 +
+ .../ackermann_mux/include/ackermann_mux/utils.hpp  |     59 +
+ .../ackermann_mux/launch/ackermann_mux_launch.py   |     62 +
+ .../f1tenth_system/ackermann_mux/package.xml       |     40 +
+ .../ackermann_mux/scripts/joystick_relay.py        |    290 +
+ .../ackermann_mux/src/ackermann_mux.cpp            |    192 +
+ .../src/ackermann_mux_diagnostics.cpp              |    104 +
+ .../ackermann_mux/src/ackermann_mux_node.cpp       |     53 +
+ .../ackermann_mux/test/rate_publishers.py          |    160 +
+ .../f1tenth_system/ackermann_mux/test/system.test  |      7 +
+ .../ackermann_mux/test/system.test.py              |    211 +
+ .../ackermann_mux/test/system_blackbox.py          |    135 +
+ .../ackermann_mux/test/system_config.yaml          |     24 +
+ .../f1tenth_stack/config/f1tenth_online_async.yaml |     73 +
+ .../f1tenth_stack/config/joy_teleop.yaml           |     48 +
+ .../f1tenth_system/f1tenth_stack/config/mux.yaml   |     11 +
+ .../f1tenth_stack/config/sensors.yaml              |     19 +
+ .../f1tenth_system/f1tenth_stack/config/vesc.yaml  |     56 +
+ .../f1tenth_stack/f1tenth_stack/__init__.py        |      0
+ .../f1tenth_stack/f1tenth_stack/tf_publisher.py    |     50 +
+ .../f1tenth_stack/throttle_interpolator.py         |    125 +
+ .../f1tenth_stack/launch/bringup_launch.py         |    158 +
+ .../f1tenth_system/f1tenth_stack/package.xml       |     27 +
+ .../f1tenth_stack/resource/f1tenth_stack           |      0
+ base_system/f1tenth_system/f1tenth_stack/setup.cfg |      4 +
+ base_system/f1tenth_system/f1tenth_stack/setup.py  |     31 +
+ .../f1tenth_stack/test/test_copyright.py           |     23 +
+ .../f1tenth_stack/test/test_flake8.py              |     25 +
+ .../f1tenth_stack/test/test_pep257.py              |     23 +
+ .../f1tenth_system/scripts/resume_container.sh     |      8 +
+ .../f1tenth_system/scripts/run_container.sh        |     13 +
+ .../teleop_tools/.github/workflows/ci.yml          |     37 +
+ .../teleop_tools/.github/workflows/lint.yml        |     25 +
+ base_system/f1tenth_system/teleop_tools/README.md  |     10 +
+ .../f1tenth_system/teleop_tools/codecov.yml        |     24 +
+ .../teleop_tools/joy_teleop/CHANGELOG.rst          |    205 +
+ .../teleop_tools/joy_teleop/README.md              |      4 +
+ .../joy_teleop/config/joy_teleop_example.yaml      |    116 +
+ .../teleop_tools/joy_teleop/joy_teleop/__init__.py |      0
+ .../joy_teleop/joy_teleop/incrementer_server.py    |    125 +
+ .../joy_teleop/joy_teleop/joy_teleop.py            |    428 +
+ .../joy_teleop/launch/example.launch.py            |     47 +
+ .../teleop_tools/joy_teleop/package.xml            |     37 +
+ .../teleop_tools/joy_teleop/resource/joy_teleop    |      0
+ .../teleop_tools/joy_teleop/setup.cfg              |      4 +
+ .../teleop_tools/joy_teleop/setup.py               |     48 +
+ .../joy_teleop/test/joy_teleop_testing_common.py   |     95 +
+ .../joy_teleop/test/test_action_fibonacci.py       |     95 +
+ .../teleop_tools/joy_teleop/test/test_copyright.py |     23 +
+ .../teleop_tools/joy_teleop/test/test_debounce.py  |     91 +
+ .../teleop_tools/joy_teleop/test/test_flake8.py    |     23 +
+ .../joy_teleop/test/test_get_interface_type.py     |     75 +
+ .../joy_teleop/test/test_multi_button_command.py   |    109 +
+ .../joy_teleop/test/test_parameter_failures.py     |    228 +
+ .../teleop_tools/joy_teleop/test/test_pep257.py    |     23 +
+ .../joy_teleop/test/test_service_add_two_ints.py   |     89 +
+ .../joy_teleop/test/test_service_not_ready.py      |    142 +
+ .../joy_teleop/test/test_service_trigger.py        |     86 +
+ .../joy_teleop/test/test_topic_axis_mappings.py    |    122 +
+ .../joy_teleop/test/test_topic_message_value.py    |     93 +
+ .../teleop_tools/joy_teleop/test/test_xmllint.py   |     23 +
+ .../teleop_tools/key_teleop/CHANGELOG.rst          |    109 +
+ .../f1tenth_system/teleop_tools/key_teleop/LICENSE |     23 +
+ .../teleop_tools/key_teleop/README.md              |      4 +
+ .../teleop_tools/key_teleop/config/key_teleop.yaml |      5 +
+ .../teleop_tools/key_teleop/key_teleop/__init__.py |      0
+ .../key_teleop/key_teleop/key_teleop.py            |    244 +
+ .../teleop_tools/key_teleop/package.xml            |     25 +
+ .../teleop_tools/key_teleop/resource/key_teleop    |      0
+ .../teleop_tools/key_teleop/setup.cfg              |      4 +
+ .../teleop_tools/key_teleop/setup.py               |     46 +
+ .../teleop_tools/key_teleop/test/test_copyright.py |     23 +
+ .../teleop_tools/key_teleop/test/test_flake8.py    |     23 +
+ .../teleop_tools/key_teleop/test/test_pop257.py    |     23 +
+ .../teleop_tools/mouse_teleop/CHANGELOG.rst        |    106 +
+ .../teleop_tools/mouse_teleop/LICENSE              |     23 +
+ .../teleop_tools/mouse_teleop/README.md            |      5 +
+ .../mouse_teleop/config/mouse_teleop.yaml          |      5 +
+ .../mouse_teleop/launch/mouse_teleop.launch.py     |     33 +
+ .../mouse_teleop/mouse_teleop/__init__.py          |      0
+ .../mouse_teleop/mouse_teleop/mouse_teleop.py      |    290 +
+ .../teleop_tools/mouse_teleop/package.xml          |     27 +
+ .../mouse_teleop/resource/mouse_teleop             |      0
+ .../teleop_tools/mouse_teleop/setup.cfg            |      4 +
+ .../teleop_tools/mouse_teleop/setup.py             |     48 +
+ .../mouse_teleop/test/test_copyright.py            |     23 +
+ .../teleop_tools/mouse_teleop/test/test_flake8.py  |     23 +
+ .../teleop_tools/mouse_teleop/test/test_pop257.py  |     23 +
+ .../teleop_tools/mouse_teleop/test/test_xmllint.py |     23 +
+ base_system/f1tenth_system/teleop_tools/pytest.ini |      2 +
+ .../teleop_tools/teleop_tools/CHANGELOG.rst        |     92 +
+ .../teleop_tools/teleop_tools/CMakeLists.txt       |      7 +
+ .../teleop_tools/teleop_tools/package.xml          |     18 +
+ .../teleop_tools/teleop_tools_msgs/CHANGELOG.rst   |     69 +
+ .../teleop_tools/teleop_tools_msgs/CMakeLists.txt  |     31 +
+ .../teleop_tools_msgs/action/Increment.action      |      3 +
+ .../teleop_tools/teleop_tools_msgs/package.xml     |     24 +
+ base_system/misc/hardware_thumbnail.png            |    Bin 0 -> 916530 bytes
+ base_system/misc/install_thumbnail.png             |    Bin 0 -> 917145 bytes
+ base_system/misc/simulator_thumbnail.png           |    Bin 0 -> 917182 bytes
+ controller/LICENSE                                 |     17 +
+ controller/README.md                               |    181 +
+ controller/controller/__init__.py                  |      0
+ controller/controller/controller_manager.py        |    741 +
+ controller/controller/ftg.py                       |    320 +
+ controller/controller/map.py                       |    448 +
+ controller/controller/pp.py                        |    450 +
+ controller/launch/controller_launch.xml            |     14 +
+ controller/misc/controller_arch.png                |    Bin 0 -> 98201 bytes
+ controller/misc/l1_dist.png                        |    Bin 0 -> 45330 bytes
+ controller/misc/speed_scaling.png                  |    Bin 0 -> 48744 bytes
+ controller/package.xml                             |     27 +
+ controller/resource/controller                     |      0
+ controller/setup.cfg                               |      4 +
+ controller/setup.py                                |     29 +
+ controller/test/test_copyright.py                  |     25 +
+ controller/test/test_flake8.py                     |     25 +
+ controller/test/test_pep257.py                     |     23 +
+ controller_cpp/CMakeLists.txt                      |     57 +
+ .../cfg/F1TENTH_Pacejka_lookup_table.csv           |     61 +
+ .../cfg/NUC2_hangar_pacejka_lookup_table.csv       |     61 +
+ .../cfg/NUC6_glc_pacejka_lookup_table.csv          |     61 +
+ controller_cpp/cfg/SIM_linear_lookup_table.csv     |     61 +
+ .../cfg/backup/NUC4_hangar_linear_lookup_table.csv |     61 +
+ .../backup/NUC4_hangar_pacejka_lookup_table.csv    |     61 +
+ controller_cpp/include/ftg.hpp                     |     76 +
+ controller_cpp/include/lookup_steer_angle.hpp      |     38 +
+ controller_cpp/include/map.hpp                     |    130 +
+ controller_cpp/include/pp.hpp                      |    128 +
+ controller_cpp/launch/controller_launch.xml        |     14 +
+ controller_cpp/package.xml                         |     29 +
+ controller_cpp/src/controller_manager_cpp.cpp      |    748 +
+ controller_cpp/src/ftg.cpp                         |    320 +
+ controller_cpp/src/lookup_steer_angle.cpp          |    145 +
+ controller_cpp/src/map.cpp                         |    316 +
+ controller_cpp/src/pp.cpp                          |    294 +
+ demos/README.md                                    |     17 +
+ demos/pure_pursuit_demo.py                         |    292 +
+ docker-compose.yaml                                |     19 +
+ forza_rviz.rviz                                    |    459 +
+ hyhall12.png                                       |    Bin 0 -> 116694 bytes
+ hyhall12.yaml                                      |      7 +
+ ofc/.gitignore                                     |     10 +
+ ofc/launch/ofc_enabled.launch.py                   |    182 +
+ ofc/launch/ofc_enabled_sim.launch.py               |     66 +
+ ofc/ofc/__init__.py                                |      0
+ ofc/ofc/bag_recorder.py                            |     80 +
+ ofc/ofc/bag_recorder_sim.py                        |     50 +
+ ofc/ofc/enabled_guard.py                           |    196 +
+ ofc/ofc/ftg.py                                     |    355 +
+ ofc/ofc/inference_node.py                          |    204 +
+ ofc/ofc/joy_controller.py                          |    281 +
+ ofc/ofc/models/TLN_aug.keras                       |    Bin 0 -> 1420296 bytes
+ .../models/f2_f4_additional_finetune.best.keras    |    Bin 0 -> 540874 bytes
+ .../models/f2_f4_additional_finetune_SAFE.keras    |    Bin 0 -> 540874 bytes
+ .../f2_f4_all_silverstone_7lap_plus_inner.keras    |    Bin 0 -> 1106290 bytes
+ .../f2_f4_all_silverstone_7lap_reversed5.keras     |    Bin 0 -> 1106290 bytes
+ ofc/ofc/models/f2_f4_alone.keras                   |    Bin 0 -> 1399987 bytes
+ ofc/ofc/models/f2_f4_alone2.keras                  |    Bin 0 -> 1400078 bytes
+ ofc/ofc/models/f2_f4_inner.keras                   |    Bin 0 -> 1399987 bytes
+ ofc/ofc/models/f2_f4_silverstone_7lap.keras        |    Bin 0 -> 1106435 bytes
+ ofc/ofc/models/f2_f4_silverstone_7lap_curve.keras  |    Bin 0 -> 1106290 bytes
+ .../f2_f4_silverstone_7lap_inner_reversed.keras    |    Bin 0 -> 1106290 bytes
+ .../f2_f4_silverstone_7lap_inner_reversed2.keras   |    Bin 0 -> 1106290 bytes
+ .../f2_f4_silverstone_7lap_inner_reversed4.keras   |    Bin 0 -> 499387 bytes
+ .../models/f2_f4_silverstone_7lap_mirrored.keras   |    Bin 0 -> 1106290 bytes
+ .../models/f2_f4_silverstone_7lap_reversed.keras   |    Bin 0 -> 1106290 bytes
+ ofc/ofc/models/f2_f4_silverstone_mirrored.keras    |    Bin 0 -> 1106289 bytes
+ ofc/ofc/models/final_mirrored.keras                |    Bin 0 -> 1399987 bytes
+ ofc/ofc/models/original_plus_small_map.keras       |    Bin 0 -> 1106290 bytes
+ ofc/ofc/models/train4_silverstone_7lap.keras       |    Bin 0 -> 540875 bytes
+ ofc/package.xml                                    |     32 +
+ ofc/resource/ofc                                   |      0
+ ofc/setup.cfg                                      |      2 +
+ ofc/setup.py                                       |     46 +
+ particle_filter/.gitignore                         |    138 +
+ particle_filter/README.md                          |     65 +
+ particle_filter/config/localize.yaml               |     37 +
+ particle_filter/deprecated/CMakeLists.txt          |    199 +
+ particle_filter/deprecated/localize.launch         |     79 +
+ particle_filter/deprecated/map_server.launch       |      4 +
+ particle_filter/deprecated/old_package.xml         |     60 +
+ particle_filter/deprecated/slime.launch            |     12 +
+ particle_filter/deprecated/src/particle_filter.py  |    687 +
+ particle_filter/deprecated/src/utils.py            |    187 +
+ particle_filter/docs/Lab5.pdf                      |    Bin 0 -> 613023 bytes
+ .../docs/RangeLibcUsageandInformation.pdf          |    Bin 0 -> 300011 bytes
+ particle_filter/launch/localize_launch.py          |    100 +
+ particle_filter/maps/GLC_smile_small.png           |    Bin 0 -> 6031 bytes
+ particle_filter/maps/GLC_smile_small.yaml          |      9 +
+ particle_filter/maps/ekf_map.png                   |    Bin 0 -> 1220672 bytes
+ particle_filter/maps/ekf_map.yaml                  |      7 +
+ particle_filter/maps/glc_ot_ez.png                 |    Bin 0 -> 5862 bytes
+ particle_filter/maps/glc_ot_ez.yaml                |      9 +
+ particle_filter/maps/hall_orig.png                 |    Bin 0 -> 154511 bytes
+ particle_filter/maps/hall_orig.yaml                |      7 +
+ particle_filter/maps/hangar_1905_v0.png            |    Bin 0 -> 6526 bytes
+ particle_filter/maps/hangar_1905_v0.yaml           |      9 +
+ particle_filter/maps/hyhall10_orig.png             |    Bin 0 -> 3771 bytes
+ particle_filter/maps/hyhall10_orig.yaml            |      7 +
+ particle_filter/maps/hyhall11_orig.png             |    Bin 0 -> 2542 bytes
+ particle_filter/maps/hyhall11_orig.yaml            |      7 +
+ particle_filter/maps/hyhall12_orig.png             |    Bin 0 -> 12195 bytes
+ particle_filter/maps/hyhall12_orig.yaml            |      7 +
+ particle_filter/maps/hyhall8_orig.png              |    Bin 0 -> 2802 bytes
+ particle_filter/maps/hyhall8_orig.yaml             |      7 +
+ particle_filter/maps/levine.pgm                    |      4 +
+ particle_filter/maps/levine.yaml                   |      7 +
+ particle_filter/maps/small_hall.png                |    Bin 0 -> 15298 bytes
+ particle_filter/maps/small_hall.yaml               |      7 +
+ particle_filter/maps/teras_orig.png                |    Bin 0 -> 132495 bytes
+ particle_filter/maps/teras_orig.yaml               |      7 +
+ particle_filter/maps/track.png                     |    Bin 0 -> 35533 bytes
+ particle_filter/maps/track.yaml                    |      6 +
+ particle_filter/media/comparison.png               |    Bin 0 -> 74354 bytes
+ particle_filter/media/thumb.jpg                    |    Bin 0 -> 68405 bytes
+ particle_filter/package.xml                        |     30 +
+ particle_filter/particle_filter/__init__.py        |      0
+ particle_filter/particle_filter/particle_filter.py |    779 +
+ particle_filter/particle_filter/utils.py           |    190 +
+ particle_filter/range_libc/.gitignore              |     12 +
+ particle_filter/range_libc/CMakeLists.txt          |     72 +
+ particle_filter/range_libc/README.md               |    368 +
+ .../docs/RangeLibcUsageandInformation.pdf          |    Bin 0 -> 300011 bytes
+ particle_filter/range_libc/generate_serialized.sh  |     11 +
+ particle_filter/range_libc/includes/CudaRangeLib.h |     62 +
+ particle_filter/range_libc/includes/RangeLib.h     |   2077 +
+ particle_filter/range_libc/includes/RangeUtils.h   |    242 +
+ particle_filter/range_libc/includes/kernels.cu     |    315 +
+ particle_filter/range_libc/includes/lru_cache.h    |    103 +
+ particle_filter/range_libc/license.txt             |     13 +
+ particle_filter/range_libc/main.cpp                |    393 +
+ particle_filter/range_libc/make_plots.py           |     80 +
+ particle_filter/range_libc/maps/basement_fixed.png |    Bin 0 -> 46025 bytes
+ .../range_libc/maps/basement_fixed_rectangle.png   |    Bin 0 -> 57101 bytes
+ .../range_libc/maps/basement_hallways_10cm.png     |    Bin 0 -> 5381 bytes
+ .../range_libc/maps/basement_hallways_5cm.png      |    Bin 0 -> 14356 bytes
+ particle_filter/range_libc/maps/gigantic_map.png   |    Bin 0 -> 2614313 bytes
+ particle_filter/range_libc/maps/huge_map.png       |    Bin 0 -> 1796037 bytes
+ particle_filter/range_libc/maps/quad.map.png       |    Bin 0 -> 2791 bytes
+ .../range_libc/maps/single_pixel.map.png           |    Bin 0 -> 2791 bytes
+ particle_filter/range_libc/maps/small.map.png      |    Bin 0 -> 144 bytes
+ particle_filter/range_libc/maps/synthetic.map.png  |    Bin 0 -> 1270 bytes
+ particle_filter/range_libc/maps/synthetic2.map.png |    Bin 0 -> 13279 bytes
+ particle_filter/range_libc/maps/synthetic2.png     |    Bin 0 -> 13279 bytes
+ particle_filter/range_libc/maps/synthetic3.png     |    Bin 0 -> 43923 bytes
+ particle_filter/range_libc/maps/test.png           |    Bin 0 -> 5165 bytes
+ particle_filter/range_libc/media/comparison.png    |    Bin 0 -> 74354 bytes
+ particle_filter/range_libc/media/spheretrace.jpg   |    Bin 0 -> 31927 bytes
+ particle_filter/range_libc/pywrapper/RangeLibc.pyx |    358 +
+ particle_filter/range_libc/pywrapper/compile.sh    |      1 +
+ .../range_libc/pywrapper/compile_with_cuda.sh      |      8 +
+ .../range_libc/pywrapper/compile_with_trace.sh     |      1 +
+ particle_filter/range_libc/pywrapper/setup.py      |    200 +
+ particle_filter/range_libc/pywrapper/test.py       |    132 +
+ .../range_libc/vendor/distance_transform.h         |   1126 +
+ .../range_libc/vendor/gflags/.gitattributes        |      3 +
+ .../range_libc/vendor/gflags/.gitignore            |     19 +
+ .../range_libc/vendor/gflags/.travis.yml           |     20 +
+ .../range_libc/vendor/gflags/AUTHORS.txt           |      2 +
+ particle_filter/range_libc/vendor/gflags/BUILD     |     12 +
+ .../range_libc/vendor/gflags/CMakeLists.txt        |    684 +
+ .../range_libc/vendor/gflags/COPYING.txt           |     28 +
+ .../range_libc/vendor/gflags/ChangeLog.txt         |    237 +
+ .../range_libc/vendor/gflags/INSTALL.md            |     88 +
+ particle_filter/range_libc/vendor/gflags/README.md |    294 +
+ particle_filter/range_libc/vendor/gflags/WORKSPACE |      6 +
+ .../range_libc/vendor/gflags/appveyor.yml          |     43 +
+ .../range_libc/vendor/gflags/bazel/gflags.bzl      |     92 +
+ .../vendor/gflags/cmake/README_runtime.txt         |      4 +
+ .../range_libc/vendor/gflags/cmake/config.cmake.in |    169 +
+ .../vendor/gflags/cmake/execute_test.cmake         |     53 +
+ .../vendor/gflags/cmake/package.cmake.in           |     49 +
+ .../range_libc/vendor/gflags/cmake/package.pc.in   |     14 +
+ .../range_libc/vendor/gflags/cmake/utils.cmake     |    201 +
+ .../vendor/gflags/cmake/version.cmake.in           |     21 +
+ .../range_libc/vendor/gflags/src/config.h.in       |    114 +
+ .../range_libc/vendor/gflags/src/gflags.cc         |   2051 +
+ .../range_libc/vendor/gflags/src/gflags.h.in       |    605 +
+ .../vendor/gflags/src/gflags_completions.cc        |    768 +
+ .../vendor/gflags/src/gflags_completions.h.in      |    121 +
+ .../vendor/gflags/src/gflags_completions.sh        |    117 +
+ .../vendor/gflags/src/gflags_declare.h.in          |    153 +
+ .../range_libc/vendor/gflags/src/gflags_ns.h.in    |    102 +
+ .../vendor/gflags/src/gflags_reporting.cc          |    442 +
+ .../range_libc/vendor/gflags/src/mutex.h           |    348 +
+ .../range_libc/vendor/gflags/src/util.h            |    373 +
+ .../range_libc/vendor/gflags/src/windows_port.cc   |     73 +
+ .../range_libc/vendor/gflags/src/windows_port.h    |    129 +
+ .../range_libc/vendor/gflags/test/CMakeLists.txt   |    209 +
+ .../vendor/gflags/test/config/CMakeLists.txt       |     10 +
+ .../range_libc/vendor/gflags/test/config/main.cc   |     20 +
+ .../range_libc/vendor/gflags/test/flagfile.1       |      1 +
+ .../range_libc/vendor/gflags/test/flagfile.2       |      2 +
+ .../range_libc/vendor/gflags/test/flagfile.3       |      1 +
+ .../vendor/gflags/test/gflags_build.py.in          |     43 +
+ .../vendor/gflags/test/gflags_declare_flags.cc     |     12 +
+ .../vendor/gflags/test/gflags_declare_test.cc      |     12 +
+ .../vendor/gflags/test/gflags_strip_flags_test.cc  |     60 +
+ .../gflags/test/gflags_strip_flags_test.cmake      |      7 +
+ .../vendor/gflags/test/gflags_unittest.cc          |   1572 +
+ .../vendor/gflags/test/gflags_unittest_flagfile    |      2 +
+ .../vendor/gflags/test/nc/CMakeLists.txt           |     16 +
+ .../range_libc/vendor/gflags/test/nc/gflags_nc.cc  |     73 +
+ .../range_libc/vendor/lodepng/lodepng.cpp          |   6224 ++
+ .../range_libc/vendor/lodepng/lodepng.h            |   1760 +
+ particle_filter/range_libc/visualize.py            |    324 +
+ particle_filter/resource/particle_filter           |      0
+ particle_filter/rviz/pf.rviz                       |    222 +
+ particle_filter/setup.cfg                          |      4 +
+ particle_filter/setup.py                           |     31 +
+ particle_filter/test/test_copyright.py             |     23 +
+ particle_filter/test/test_flake8.py                |     25 +
+ particle_filter/test/test_pep257.py                |     23 +
+ perception/LICENSE                                 |     17 +
+ perception/README.MD                               |     61 +
+ perception/launch/detect_bag_launch.xml            |     18 +
+ perception/launch/perception_launch.xml            |      7 +
+ perception/misc/perception_arch.png                |    Bin 0 -> 100149 bytes
+ perception/package.xml                             |     18 +
+ perception/perception/__init__.py                  |      0
+ perception/perception/detect.py                    |    711 +
+ perception/perception/tracking.py                  |   1161 +
+ perception/resource/perception                     |      0
+ perception/setup.cfg                               |      4 +
+ perception/setup.py                                |     30 +
+ perception/test/test_copyright.py                  |     25 +
+ perception/test/test_flake8.py                     |     25 +
+ perception/test/test_pep257.py                     |     23 +
+ perception_cpp/CMakeLists.txt                      |     81 +
+ perception_cpp/LICENSE                             |    202 +
+ perception_cpp/launch/perception_launch.xml        |      7 +
+ perception_cpp/package.xml                         |     31 +
+ perception_cpp/src/detect.cpp                      |    564 +
+ perception_cpp/src/tracking.cpp                    |    730 +
+ planner/README.md                                  |     10 +
+ planner/global_planner/LICENSE                     |     17 +
+ planner/global_planner/README.md                   |     35 +
+ planner/global_planner/global_planner/__init__.py  |      0
+ .../global_planner/global_planner_logic.py         |    686 +
+ .../global_planner/global_planner_node.py          |    172 +
+ .../global_planner/global_planner_utils.py         |    699 +
+ .../global_racetrajectory_optimization/.gitignore  |    140 +
+ .../global_racetrajectory_optimization/LICENSE     |    165 +
+ .../global_racetrajectory_optimization/Readme.md   |    156 +
+ .../global_racetrajectory_optimization/__init__.py |      1 +
+ .../frictionmap/__init__.py                        |      1 +
+ .../frictionmap/src/__init__.py                    |      3 +
+ .../frictionmap/src/plot_frictionmap_data.py       |    166 +
+ .../frictionmap/src/plot_frictionmap_grid.py       |    120 +
+ .../frictionmap/src/reftrack_functions.py          |    161 +
+ .../helper_funcs_glob/__init__.py                  |      1 +
+ .../helper_funcs_glob/src/__init__.py              |      8 +
+ .../helper_funcs_glob/src/calc_min_bound_dists.py  |     71 +
+ .../helper_funcs_glob/src/check_traj.py            |    144 +
+ .../helper_funcs_glob/src/export_traj_ltpl.py      |     91 +
+ .../helper_funcs_glob/src/export_traj_race.py      |     46 +
+ .../helper_funcs_glob/src/import_track.py          |     75 +
+ .../helper_funcs_glob/src/interp_track.py          |     54 +
+ .../helper_funcs_glob/src/prep_track.py            |    109 +
+ .../helper_funcs_glob/src/result_plots.py          |    158 +
+ .../inputs/frictionmaps/berlin_2018_tpadata.json   |      1 +
+ .../inputs/frictionmaps/berlin_2018_tpamap.csv     | 104192 +++++++++++++++++
+ .../berlin_2018_varmue08-12_tpadata.json           |      1 +
+ .../berlin_2018_varmue09-11_tpadata.json           |      1 +
+ .../frictionmaps/handling_track_tpadata.json       |      1 +
+ .../inputs/frictionmaps/handling_track_tpamap.csv  |  26382 +++++
+ .../inputs/frictionmaps/modena2019_tpadata.json    |      1 +
+ .../inputs/frictionmaps/modena2019_tpamap.csv      | 101702 +++++++++++++++++
+ .../frictionmaps/rounded_rectangle_tpadata.json    |      1 +
+ .../frictionmaps/rounded_rectangle_tpamap.csv      |  13253 +++
+ .../inputs/tracks/berlin_2018.csv                  |   2367 +
+ .../inputs/tracks/handling_track.csv               |    501 +
+ .../inputs/tracks/modena_2019.csv                  |   1990 +
+ .../inputs/tracks/rounded_rectangle.csv            |    181 +
+ .../inputs/veh_dyn_info/ax_max_machines.csv        |     19 +
+ .../inputs/veh_dyn_info/ggv.csv                    |     19 +
+ .../opt_mintime_traj/Readme.md                     |     95 +
+ .../opt_mintime_traj/__init__.py                   |      2 +
+ .../opt_mintime_traj/powertrain_src/Readme.md      |     31 +
+ .../opt_mintime_traj/powertrain_src/__init__.py    |      1 +
+ .../powertrain_src/component_losses.PNG            |    Bin 0 -> 148269 bytes
+ .../powertrain_src/component_temperatures.PNG      |    Bin 0 -> 57664 bytes
+ .../opt_mintime_traj/powertrain_src/src/Battery.py |    334 +
+ .../powertrain_src/src/EMachine.py                 |    329 +
+ .../powertrain_src/src/Inverter.py                 |    251 +
+ .../powertrain_src/src/Radiators.py                |    249 +
+ .../powertrain_src/src/__init__.py                 |      4 +
+ .../opt_mintime_traj/src/__init__.py               |      7 +
+ .../opt_mintime_traj/src/approx_friction_map.py    |    180 +
+ .../src/export_mintime_solution.py                 |    124 +
+ .../src/extract_friction_coeffs.py                 |    131 +
+ .../opt_mintime_traj/src/friction_map_interface.py |    106 +
+ .../opt_mintime_traj/src/friction_map_plot.py      |    128 +
+ .../opt_mintime_traj/src/opt_mintime.py            |   1036 +
+ .../opt_mintime_traj/src/result_plots_mintime.py   |    483 +
+ .../opt_mintime_traj/var_friction_berlin.png       |    Bin 0 -> 65862 bytes
+ .../params/racecar.ini                             |    303 +
+ .../trajectory_optimizer.py                        |    576 +
+ .../main_gen_frictionmap.py                        |    183 +
+ .../main_globaltraj.py                             |    583 +
+ .../opt_raceline_berlin.png                        |    Bin 0 -> 102662 bytes
+ .../requirements.txt                               |      7 +
+ .../global_racetrajectory_optimization/setup.py    |      9 +
+ .../global_planner/global_trajectory_publisher.py  |    178 +
+ .../global_planner/readwrite_global_waypoints.py   |    127 +
+ planner/global_planner/package.xml                 |     18 +
+ planner/global_planner/resource/global_planner     |      0
+ planner/global_planner/setup.cfg                   |      4 +
+ planner/global_planner/setup.py                    |     27 +
+ planner/global_planner/test/test_copyright.py      |     25 +
+ planner/global_planner/test/test_flake8.py         |     25 +
+ planner/global_planner/test/test_pep257.py         |     23 +
+ planner/local_planners/spline_planner/LICENSE      |     17 +
+ planner/local_planners/spline_planner/README.md    |     36 +
+ .../launch/spline_planner_launch.xml               |      6 +
+ planner/local_planners/spline_planner/package.xml  |     22 +
+ .../spline_planner/resource/spline_planner         |      0
+ planner/local_planners/spline_planner/setup.cfg    |      4 +
+ planner/local_planners/spline_planner/setup.py     |     29 +
+ .../spline_planner/spline_planner/__init__.py      |      0
+ .../spline_planner/spline_planner.py               |    639 +
+ .../spline_planner/test/test_copyright.py          |     25 +
+ .../spline_planner/test/test_flake8.py             |     25 +
+ .../spline_planner/test/test_pep257.py             |     23 +
+ planner/misc/planner_arch.png                      |    Bin 0 -> 124349 bytes
+ sensors/vesc/.github/workflows/ros2-ci.yaml        |     38 +
+ sensors/vesc/.gitignore                            |      1 +
+ sensors/vesc/LICENSE                               |     11 +
+ sensors/vesc/README.md                             |     17 +
+ sensors/vesc/vesc/CHANGELOG.rst                    |     25 +
+ sensors/vesc/vesc/CMakeLists.txt                   |      4 +
+ sensors/vesc/vesc/package.xml                      |     27 +
+ sensors/vesc/vesc_ackermann/CHANGELOG.rst          |     35 +
+ sensors/vesc/vesc_ackermann/CMakeLists.txt         |     48 +
+ .../include/vesc_ackermann/ackermann_to_vesc.hpp   |     68 +
+ .../include/vesc_ackermann/vesc_to_odom.hpp        |     85 +
+ .../launch/ackermann_to_vesc_node.launch.xml       |     14 +
+ .../launch/vesc_to_odom_node.launch.xml            |     19 +
+ sensors/vesc/vesc_ackermann/package.xml            |     34 +
+ .../vesc/vesc_ackermann/src/ackermann_to_vesc.cpp  |     91 +
+ sensors/vesc/vesc_ackermann/src/vesc_to_odom.cpp   |    205 +
+ sensors/vesc/vesc_driver/CHANGELOG.rst             |     96 +
+ sensors/vesc/vesc_driver/CMakeLists.txt            |     56 +
+ .../vesc/vesc_driver/include/vesc_driver/crc.hpp   |   1764 +
+ .../vesc_driver/include/vesc_driver/datatypes.hpp  |   1106 +
+ .../vesc_driver/vesc_device_uuid_lookup.hpp        |     73 +
+ .../include/vesc_driver/vesc_driver.hpp            |    133 +
+ .../include/vesc_driver/vesc_interface.hpp         |    159 +
+ .../include/vesc_driver/vesc_packet.hpp            |    307 +
+ .../include/vesc_driver/vesc_packet_factory.hpp    |    118 +
+ .../vesc_driver/launch/vesc_driver_node.launch.py  |     58 +
+ sensors/vesc/vesc_driver/package.xml               |     35 +
+ sensors/vesc/vesc_driver/params/vesc_config.yaml   |     15 +
+ sensors/vesc/vesc_driver/scripts/99-vesc6.rules    |      9 +
+ .../vesc/vesc_driver/scripts/vesc_device_lookup    |      5 +
+ sensors/vesc/vesc_driver/src/vesc_device_namer.cpp |     45 +
+ .../vesc_driver/src/vesc_device_uuid_lookup.cpp    |     96 +
+ sensors/vesc/vesc_driver/src/vesc_driver.cpp       |    469 +
+ sensors/vesc/vesc_driver/src/vesc_interface.cpp    |    289 +
+ sensors/vesc/vesc_driver/src/vesc_packet.cpp       |    689 +
+ .../vesc/vesc_driver/src/vesc_packet_factory.cpp   |    155 +
+ sensors/vesc/vesc_msgs/CHANGELOG.rst               |     30 +
+ sensors/vesc/vesc_msgs/CMakeLists.txt              |     23 +
+ sensors/vesc/vesc_msgs/msg/VescImu.msg             |      8 +
+ sensors/vesc/vesc_msgs/msg/VescImuStamped.msg      |      4 +
+ sensors/vesc/vesc_msgs/msg/VescState.msg           |     41 +
+ sensors/vesc/vesc_msgs/msg/VescStateStamped.msg    |      4 +
+ sensors/vesc/vesc_msgs/package.xml                 |     33 +
+ slam_toolbox/.github/ISSUE_TEMPLATE/bug_report.md  |     30 +
+ .../.github/ISSUE_TEMPLATE/feature_request.md      |     14 +
+ slam_toolbox/.github/PULL_REQUEST_TEMPLATE.md      |     37 +
+ slam_toolbox/.gitignore                            |      2 +
+ slam_toolbox/CMake/FindCHOLMOD.cmake               |     89 +
+ slam_toolbox/CMake/FindCSparse.cmake               |     25 +
+ slam_toolbox/CMake/FindG2O.cmake                   |    122 +
+ slam_toolbox/CMake/FindGTSAM.cmake                 |     85 +
+ slam_toolbox/CMake/FindMKL.cmake                   |    250 +
+ slam_toolbox/CMake/FindSuiteSparse.cmake           |    127 +
+ slam_toolbox/CMake/FindTBB.cmake                   |    421 +
+ slam_toolbox/CMakeLists.txt                        |    240 +
+ slam_toolbox/Dockerfile                            |     22 +
+ slam_toolbox/LICENSE                               |    504 +
+ slam_toolbox/README.md                             |    369 +
+ slam_toolbox/config/mapper_params_lifelong.yaml    |     85 +
+ .../config/mapper_params_localization.yaml         |     68 +
+ slam_toolbox/config/mapper_params_offline.yaml     |     67 +
+ .../config/mapper_params_offline_forza.yaml        |     67 +
+ .../config/mapper_params_online_async.yaml         |     75 +
+ slam_toolbox/config/mapper_params_online_sync.yaml |     75 +
+ slam_toolbox/config/slam_toolbox_default.rviz      |    137 +
+ slam_toolbox/images/ceres_solver_comparison.png    |    Bin 0 -> 1962171 bytes
+ slam_toolbox/images/rviz_plugin.png                |    Bin 0 -> 48386 bytes
+ .../experimental/slam_toolbox_lifelong.hpp         |     81 +
+ .../slam_toolbox_map_and_localization.hpp          |     61 +
+ .../include/slam_toolbox/get_pose_helper.hpp       |     69 +
+ slam_toolbox/include/slam_toolbox/laser_utils.hpp  |    111 +
+ .../slam_toolbox/loop_closure_assistant.hpp        |     97 +
+ slam_toolbox/include/slam_toolbox/map_saver.hpp    |     53 +
+ .../include/slam_toolbox/merge_maps_kinematic.hpp  |    108 +
+ .../include/slam_toolbox/serialization.hpp         |     82 +
+ slam_toolbox/include/slam_toolbox/slam_mapper.hpp  |     69 +
+ .../include/slam_toolbox/slam_toolbox_async.hpp    |     46 +
+ .../include/slam_toolbox/slam_toolbox_common.hpp   |    184 +
+ .../slam_toolbox/slam_toolbox_localization.hpp     |     67 +
+ .../include/slam_toolbox/slam_toolbox_sync.hpp     |     55 +
+ slam_toolbox/include/slam_toolbox/snap_utils.hpp   |     46 +
+ slam_toolbox/include/slam_toolbox/toolbox_msgs.hpp |     43 +
+ .../include/slam_toolbox/toolbox_types.hpp         |    129 +
+ .../include/slam_toolbox/visualization_utils.hpp   |    145 +
+ slam_toolbox/launch/lifelong_launch.py             |     17 +
+ slam_toolbox/launch/localization_launch.py         |     41 +
+ slam_toolbox/launch/merge_maps_kinematic_launch.py |     13 +
+ slam_toolbox/launch/offline_launch.py              |     18 +
+ slam_toolbox/launch/offline_launch_forza.py        |     18 +
+ slam_toolbox/launch/online_async_launch.py         |     40 +
+ slam_toolbox/launch/online_sync_launch.py          |     40 +
+ slam_toolbox/lib/karto_sdk/Authors                 |      7 +
+ slam_toolbox/lib/karto_sdk/CHANGELOG.rst           |     37 +
+ slam_toolbox/lib/karto_sdk/CMakeLists.txt          |     36 +
+ slam_toolbox/lib/karto_sdk/LICENSE                 |    165 +
+ slam_toolbox/lib/karto_sdk/cmake/FindTBB.cmake     |    292 +
+ .../lib/karto_sdk/include/karto_sdk/Karto.h        |   7041 ++
+ .../lib/karto_sdk/include/karto_sdk/Macros.h       |    130 +
+ .../lib/karto_sdk/include/karto_sdk/Mapper.h       |   2489 +
+ .../lib/karto_sdk/include/karto_sdk/Math.h         |    242 +
+ .../lib/karto_sdk/include/karto_sdk/Types.h        |     69 +
+ .../lib/karto_sdk/include/karto_sdk/nanoflann.hpp  |   2232 +
+ .../include/karto_sdk/nanoflann_adaptors.h         |     85 +
+ slam_toolbox/lib/karto_sdk/package.xml             |     23 +
+ slam_toolbox/lib/karto_sdk/src/Karto.cpp           |    271 +
+ slam_toolbox/lib/karto_sdk/src/Mapper.cpp          |   3261 +
+ slam_toolbox/package.xml                           |     90 +
+ .../rviz_plugin/slam_toolbox_rviz_plugin.cpp       |    578 +
+ .../rviz_plugin/slam_toolbox_rviz_plugin.hpp       |    164 +
+ slam_toolbox/rviz_plugins.xml                      |      8 +
+ slam_toolbox/solver_plugins.xml                    |     26 +
+ slam_toolbox/solvers/ceres_solver.cpp              |    439 +
+ slam_toolbox/solvers/ceres_solver.hpp              |     83 +
+ slam_toolbox/solvers/ceres_utils.h                 |    123 +
+ .../src/experimental/slam_toolbox_lifelong.cpp     |    452 +
+ .../experimental/slam_toolbox_lifelong_node.cpp    |     50 +
+ .../slam_toolbox_map_and_localization.cpp          |    184 +
+ .../slam_toolbox_map_and_localization_node.cpp     |     47 +
+ slam_toolbox/src/laser_utils.cpp                   |    222 +
+ slam_toolbox/src/loop_closure_assistant.cpp        |    403 +
+ slam_toolbox/src/map_saver.cpp                     |     91 +
+ slam_toolbox/src/merge_maps_kinematic.cpp          |    386 +
+ slam_toolbox/src/slam_mapper.cpp                   |    366 +
+ slam_toolbox/src/slam_toolbox_async.cpp            |     82 +
+ slam_toolbox/src/slam_toolbox_async_node.cpp       |     50 +
+ slam_toolbox/src/slam_toolbox_common.cpp           |    843 +
+ slam_toolbox/src/slam_toolbox_localization.cpp     |    248 +
+ .../src/slam_toolbox_localization_node.cpp         |     50 +
+ slam_toolbox/src/slam_toolbox_sync.cpp             |    140 +
+ slam_toolbox/src/slam_toolbox_sync_node.cpp        |     50 +
+ slam_toolbox/srvs/AddSubmap.srv                    |      2 +
+ slam_toolbox/srvs/Clear.srv                        |      3 +
+ slam_toolbox/srvs/ClearQueue.srv                   |      3 +
+ slam_toolbox/srvs/DeserializePoseGraph.srv         |     12 +
+ slam_toolbox/srvs/LoopClosure.srv                  |      2 +
+ slam_toolbox/srvs/MergeMaps.srv                    |      2 +
+ slam_toolbox/srvs/Pause.srv                        |      4 +
+ slam_toolbox/srvs/SaveMap.srv                      |      8 +
+ slam_toolbox/srvs/SerializePoseGraph.srv           |      7 +
+ slam_toolbox/srvs/ToggleInteractive.srv            |      2 +
+ slam_toolbox/test/constraints_on_graph.dat         |   8841 ++
+ slam_toolbox/test/lifelong_metrics_test.cpp        |    186 +
+ slam_toolbox/test/process_constraints.py           |    127 +
+ stack_master/LICENSE                               |     17 +
+ stack_master/README.md                             |     41 +
+ stack_master/config/NUC2/joy_teleop.yaml           |     47 +
+ stack_master/config/NUC2/l1_params.yaml            |     46 +
+ stack_master/config/NUC2/sim_params.yaml           |     18 +
+ stack_master/config/NUC2/slam/f110_2d.lua          |     52 +
+ stack_master/config/NUC2/slam/f110_2d_loc.lua      |     60 +
+ stack_master/config/NUC2/vesc.yaml                 |     56 +
+ stack_master/config/NUC5/joy_teleop.yaml           |     47 +
+ stack_master/config/NUC5/l1_params.yaml            |     38 +
+ stack_master/config/NUC5/slam/f110_2d.lua          |     52 +
+ stack_master/config/NUC5/slam/f110_2d_loc.lua      |     60 +
+ stack_master/config/NUC5/vesc.yaml                 |     56 +
+ stack_master/config/NUC6/joy_teleop.yaml           |     47 +
+ stack_master/config/NUC6/l1_params.yaml            |     38 +
+ stack_master/config/NUC6/slam/f110_2d.lua          |     52 +
+ stack_master/config/NUC6/slam/f110_2d_loc.lua      |     60 +
+ stack_master/config/NUC6/vesc.yaml                 |     56 +
+ stack_master/config/NUC7/joy_teleop.yaml           |     47 +
+ stack_master/config/NUC7/l1_params.yaml            |     38 +
+ stack_master/config/NUC7/slam/f110_2d.lua          |     52 +
+ stack_master/config/NUC7/slam/f110_2d_loc.lua      |     60 +
+ stack_master/config/NUC7/vesc.yaml                 |     56 +
+ stack_master/config/OrinNano/joy_teleop.yaml       |     47 +
+ stack_master/config/OrinNano/l1_params.yaml        |     45 +
+ stack_master/config/OrinNano/sim_params.yaml       |     18 +
+ stack_master/config/OrinNano/slam/f110_2d.lua      |     52 +
+ stack_master/config/OrinNano/slam/f110_2d_loc.lua  |     60 +
+ stack_master/config/OrinNano/vesc.yaml             |     57 +
+ stack_master/config/SIM/l1_params.yaml             |     30 +
+ stack_master/config/SIM/sim.rviz                   |    534 +
+ stack_master/config/SIM/sim.yaml                   |     63 +
+ stack_master/config/SIM/sim_params.yaml            |     18 +
+ stack_master/config/controller_enabled.yaml        |     12 +
+ stack_master/config/global_params.yaml             |      4 +
+ .../global_planner/global_planner_params.yaml      |     13 +
+ .../config/global_planner/racecar_f110.ini         |    282 +
+ .../veh_dyn_info/ax_max_machines.csv               |     62 +
+ .../config/global_planner/veh_dyn_info/ggv.csv     |     19 +
+ stack_master/config/mux.yaml                       |     11 +
+ stack_master/config/opponent_tracker_params.yaml   |     31 +
+ .../config/opponent_tracker_params_cpp.yaml        |     17 +
+ stack_master/config/sensors.yaml                   |     19 +
+ stack_master/config/state_machine_params.yaml      |     28 +
+ stack_master/launch/base_system_launch.xml         |     83 +
+ stack_master/launch/head_to_head_launch.xml        |     31 +
+ stack_master/launch/mapping_launch.xml             |     69 +
+ stack_master/launch/time_trials_launch.xml         |     17 +
+ stack_master/launch/tln_launch.xml                 |      7 +
+ .../maps/GLC_smile_small/GLC_smile_small.pbstream  |    Bin 0 -> 1222935 bytes
+ .../maps/GLC_smile_small/GLC_smile_small.png       |    Bin 0 -> 6031 bytes
+ .../maps/GLC_smile_small/GLC_smile_small.yaml      |      9 +
+ .../maps/GLC_smile_small/global_waypoints.json     | 104721 ++++++++++++++++++
+ stack_master/maps/GLC_smile_small/pf_map.png       |    Bin 0 -> 3346 bytes
+ stack_master/maps/GLC_smile_small/pf_map.yaml      |      9 +
+ .../maps/GLC_smile_small/speed_scaling.yaml        |      3 +
+ stack_master/maps/glc_ot_ez/glc_ot_ez.pbstream     |    Bin 0 -> 1485505 bytes
+ stack_master/maps/glc_ot_ez/glc_ot_ez.png          |    Bin 0 -> 5862 bytes
+ stack_master/maps/glc_ot_ez/glc_ot_ez.yaml         |      9 +
+ stack_master/maps/glc_ot_ez/global_waypoints.json  |  91449 +++++++++++++++
+ .../maps/glc_ot_ez/global_waypoints.json.bak       |      1 +
+ stack_master/maps/glc_ot_ez/pf_map.png             |    Bin 0 -> 3200 bytes
+ stack_master/maps/glc_ot_ez/pf_map.yaml            |      9 +
+ stack_master/maps/glc_ot_ez/speed_scaling.yaml     |      3 +
+ stack_master/maps/hall/global_waypoints.json       |      1 +
+ stack_master/maps/hall/hall.png                    |    Bin 0 -> 1274 bytes
+ stack_master/maps/hall/hall.yaml                   |      7 +
+ stack_master/maps/hall/hall_orig.png               |    Bin 0 -> 154511 bytes
+ stack_master/maps/hall/hall_orig.yaml              |      7 +
+ stack_master/maps/hall/l1_params.yaml              |     42 +
+ stack_master/maps/hall/speed_scaling.yaml          |      3 +
+ .../maps/hangar_1905_v0/global_waypoints.json      |      1 +
+ .../maps/hangar_1905_v0/hangar_1905_v0.pbstream    |    Bin 0 -> 1985464 bytes
+ .../maps/hangar_1905_v0/hangar_1905_v0.png         |    Bin 0 -> 6526 bytes
+ .../maps/hangar_1905_v0/hangar_1905_v0.yaml        |      9 +
+ stack_master/maps/hyhall12/global_waypoints.json   |      1 +
+ stack_master/maps/hyhall12/hyhall12.png            |    Bin 0 -> 3114 bytes
+ stack_master/maps/hyhall12/hyhall12.yaml           |      7 +
+ stack_master/maps/hyhall12/hyhall12_orig.png       |    Bin 0 -> 12195 bytes
+ stack_master/maps/hyhall12/hyhall12_orig.yaml      |      7 +
+ stack_master/maps/hyhall12/speed_scaling.yaml      |      3 +
+ stack_master/maps/small_hall/global_waypoints.json |      1 +
+ stack_master/maps/small_hall/small_hall.png        |    Bin 0 -> 2407 bytes
+ stack_master/maps/small_hall/small_hall.yaml       |      6 +
+ stack_master/maps/small_hall/small_hall_orig.png   |    Bin 0 -> 15298 bytes
+ stack_master/maps/small_hall/small_hall_orig.yaml  |      6 +
+ stack_master/maps/small_hall/speed_scaling.yaml    |      3 +
+ stack_master/maps/teras/global_waypoints.json      |      1 +
+ stack_master/maps/teras/speed_scaling.yaml         |      3 +
+ stack_master/maps/teras/teras.png                  |    Bin 0 -> 2104 bytes
+ stack_master/maps/teras/teras.yaml                 |      7 +
+ stack_master/maps/teras/teras_orig.png             |    Bin 0 -> 4491 bytes
+ stack_master/maps/teras/teras_orig.yaml            |      7 +
+ stack_master/package.xml                           |     18 +
+ stack_master/resource/stack_master                 |      0
+ stack_master/scripts/.gitkeep                      |      0
+ stack_master/scripts/README.md                     |     24 +
+ stack_master/scripts/convert_old_gbwpnts.sh        |     43 +
+ stack_master/scripts/finish_map.sh                 |      7 +
+ stack_master/scripts/remote_car.sh                 |     20 +
+ stack_master/setup.cfg                             |      4 +
+ stack_master/setup.py                              |     50 +
+ stack_master/stack_master/__init__.py              |      0
+ stack_master/stack_master/global_parameter_node.py |     40 +
+ .../stack_master/parameter_event_handler.py        |    371 +
+ stack_master/viz/head_to_head.rviz                 |    561 +
+ state_estimation/LICENSE                           |     17 +
+ state_estimation/README.md                         |     93 +
+ state_estimation/config/ekf.yaml                   |    256 +
+ state_estimation/config/ekf_sim.yaml               |    253 +
+ state_estimation/launch/ekf_launch.py              |     39 +
+ .../launch/state_estimation_launch.xml             |     42 +
+ state_estimation/misc/state_estimation_arch.png    |    Bin 0 -> 88119 bytes
+ state_estimation/package.xml                       |     29 +
+ state_estimation/resource/state_estimation         |      0
+ state_estimation/setup.cfg                         |      4 +
+ state_estimation/setup.py                          |     28 +
+ state_estimation/state_estimation/__init__.py      |      0
+ state_estimation/state_estimation/carstate_node.py |    188 +
+ state_estimation/test/test_copyright.py            |     25 +
+ state_estimation/test/test_flake8.py               |     25 +
+ state_estimation/test/test_pep257.py               |     23 +
+ state_machine/LICENSE                              |     17 +
+ state_machine/README.md                            |     43 +
+ state_machine/launch/state_machine.launch.py       |     22 +
+ state_machine/launch/state_machine_launch.xml      |     13 +
+ state_machine/misc/state_machine.png               |    Bin 0 -> 221127 bytes
+ state_machine/package.xml                          |     21 +
+ state_machine/resource/state_machine               |      0
+ state_machine/setup.cfg                            |      4 +
+ state_machine/setup.py                             |     30 +
+ state_machine/state_machine/__init__.py            |      0
+ state_machine/state_machine/state_machine.py       |    430 +
+ .../state_machine/state_machine_params.py          |    234 +
+ state_machine/state_machine/state_types.py         |     10 +
+ state_machine/state_machine/states.py              |     60 +
+ state_machine/state_machine/transitions.py         |    123 +
+ state_machine/test/test_copyright.py               |     25 +
+ state_machine/test/test_flake8.py                  |     25 +
+ state_machine/test/test_pep257.py                  |     23 +
+ system_identification/README.md                    |      9 +
+ system_identification/nodes/id_controller/LICENSE  |     17 +
+ .../nodes/id_controller/id_controller/__init__.py  |      0
+ .../nodes/id_controller/package.xml                |     18 +
+ .../nodes/id_controller/resource/id_controller     |      0
+ .../nodes/id_controller/setup.cfg                  |      4 +
+ system_identification/nodes/id_controller/setup.py |     25 +
+ .../nodes/id_controller/test/test_copyright.py     |     25 +
+ .../nodes/id_controller/test/test_flake8.py        |     25 +
+ .../nodes/id_controller/test/test_pep257.py        |     23 +
+ system_identification/scripts/.gitkeep             |      0
+ system_identification/steering_lookup/LICENSE      |     17 +
+ system_identification/steering_lookup/README.md    |     20 +
+ .../cfg/NUC2_hangar_pacejka_lookup_table.csv       |     61 +
+ .../cfg/NUC6_glc_pacejka_lookup_table.csv          |     61 +
+ .../cfg/SIM_linear_lookup_table.csv                |     61 +
+ .../steering_lookup/cfg/analyse_tires.py           |    232 +
+ .../cfg/backup/NUC4_hangar_linear_lookup_table.csv |     61 +
+ .../backup/NUC4_hangar_pacejka_lookup_table.csv    |     61 +
+ system_identification/steering_lookup/package.xml  |     22 +
+ .../steering_lookup/resource/steering_lookup       |      0
+ system_identification/steering_lookup/setup.cfg    |      5 +
+ system_identification/steering_lookup/setup.py     |     42 +
+ .../steering_lookup/steering_lookup/__init__.py    |      0
+ .../steering_lookup/lookup_steer_angle.py          |     70 +
+ .../steering_lookup/test/test_copyright.py         |     25 +
+ .../steering_lookup/test/test_flake8.py            |     25 +
+ .../steering_lookup/test/test_pep257.py            |     23 +
+ urg_node2/.gitignore                               |      0
+ urg_node2/.gitmodules                              |      3 +
+ urg_node2/CHANGELOG.rst                            |      7 +
+ urg_node2/CMakeLists.txt                           |     81 +
+ urg_node2/Doxyfile                                 |   2579 +
+ urg_node2/LICENSE                                  |    202 +
+ urg_node2/README.md                                |    196 +
+ urg_node2/README_ja.md                             |    195 +
+ urg_node2/config/params_ether.yaml                 |     18 +
+ urg_node2/config/params_ether_2nd.yaml             |     18 +
+ urg_node2/config/params_serial.yaml                |     18 +
+ urg_node2/include/urg_node2/urg_node2.hpp          |    409 +
+ urg_node2/launch/urg_node2.launch.py               |    100 +
+ urg_node2/launch/urg_node2_2lidar.launch.py        |    166 +
+ urg_node2/launch/urg_node2_component.launch.py     |     62 +
+ urg_node2/package.xml                              |     30 +
+ urg_node2/src/urg_node2.cpp                        |   1027 +
+ urg_node2/test/urg_node2_test.cpp                  |    806 +
+ urg_node2/urg_library/.gitignore                   |     12 +
+ urg_node2/urg_library/.hgignore                    |     35 +
+ urg_node2/urg_library/.hgtags                      |      1 +
+ urg_node2/urg_library/AUTHORS.txt                  |      2 +
+ urg_node2/urg_library/Makefile                     |     89 +
+ urg_node2/urg_library/Readme.txt                   |     69 +
+ urg_node2/urg_library/Readme_ja.txt                |     76 +
+ urg_node2/urg_library/Releasenotes.txt             |    100 +
+ urg_node2/urg_library/current/COPYRIGHT.txt        |     22 +
+ urg_node2/urg_library/current/Doxyfile             |   1630 +
+ urg_node2/urg_library/current/Doxyfile_ja          |   1630 +
+ urg_node2/urg_library/current/Install.txt          |      1 +
+ urg_node2/urg_library/current/Makefile             |     25 +
+ urg_node2/urg_library/current/Makefile.release     |     53 +
+ urg_node2/urg_library/current/build_rule.mk        |      8 +
+ urg_node2/urg_library/current/dox/Makefile         |     35 +
+ .../urg_library/current/dox/connect_and_get.c      |     46 +
+ .../urg_library/current/dox/connect_ethernet.c     |     19 +
+ urg_node2/urg_library/current/dox/convert_xy.c     |     34 +
+ .../urg_library/current/dox/doxygen_stylesheet.css |    688 +
+ urg_node2/urg_library/current/dox/get_scans.c      |     31 +
+ urg_node2/urg_library/current/dox/get_timestamp.c  |     34 +
+ .../urg_library/current/dox/library_sample.dox     |     70 +
+ .../urg_library/current/dox/library_tutorial.dox   |    204 +
+ urg_node2/urg_library/current/dox/mainpage.dox     |    121 +
+ .../urg_library/current/dox/multiecho_image.svg    |    141 +
+ .../urg_library/current/dox/sensor_angle_image.svg |    212 +
+ .../urg_library/current/dox/sensor_index_image.svg |    207 +
+ .../urg_library/current/dox/sensor_step_image.svg  |    225 +
+ urg_node2/urg_library/current/dox/set_parameter.c  |     44 +
+ .../urg_library/current/dox/skip_scan_image.svg    |    352 +
+ urg_node2/urg_library/current/dox/usage_gcc.dox    |     77 +
+ .../urg_library/current/dox/usage_windows_bat.dox  |     72 +
+ .../current/dox/usage_windows_vcproj.dox           |     94 +
+ .../urg_library/current/include/c/urg_connection.h |    301 +
+ .../urg_library/current/include/c/urg_debug.h      |     57 +
+ .../urg_library/current/include/c/urg_detect_os.h  |     32 +
+ .../urg_library/current/include/c/urg_errno.h      |     38 +
+ .../current/include/c/urg_ring_buffer.h            |    131 +
+ .../urg_library/current/include/c/urg_sensor.h     |   1169 +
+ .../urg_library/current/include/c/urg_serial.h     |     90 +
+ .../current/include/c/urg_serial_utils.h           |     42 +
+ .../urg_library/current/include/c/urg_tcpclient.h  |    133 +
+ .../urg_library/current/include/c/urg_utils.h      |    302 +
+ urg_node2/urg_library/current/include/cpp/Lidar.h  |    123 +
+ .../urg_library/current/include/cpp/Urg_driver.h   |    137 +
+ .../urg_library/current/include/cpp/detect_os.h    |     36 +
+ .../current/include/cpp/math_utilities.h           |     33 +
+ urg_node2/urg_library/current/include/cpp/ticks.h  |     22 +
+ urg_node2/urg_library/current/samples/Makefile     |      9 +
+ .../urg_library/current/samples/Makefile.release   |     18 +
+ urg_node2/urg_library/current/samples/c/Makefile   |     44 +
+ .../urg_library/current/samples/c/Makefile.release |     18 +
+ .../current/samples/c/angle_convert_test.c         |     37 +
+ .../urg_library/current/samples/c/calculate_xy.c   |     85 +
+ .../urg_library/current/samples/c/find_port.c      |     35 +
+ .../urg_library/current/samples/c/get_distance.c   |    112 +
+ .../current/samples/c/get_distance_handshake.c     |    112 +
+ .../current/samples/c/get_distance_intensity.c     |    100 +
+ .../current/samples/c/get_distance_intensity_io.c  |    105 +
+ .../current/samples/c/get_distance_io.c            |    102 +
+ .../urg_library/current/samples/c/get_multiecho.c  |    103 +
+ .../current/samples/c/get_multiecho_intensity.c    |    119 +
+ .../current/samples/c/open_urg_sensor.c            |     60 +
+ .../current/samples/c/open_urg_sensor.h            |     20 +
+ .../urg_library/current/samples/c/reboot_test.c    |     27 +
+ .../current/samples/c/sensor_parameter.c           |     51 +
+ .../current/samples/c/sync_time_stamp.c            |    126 +
+ .../urg_library/current/samples/c/timeout_test.c   |     32 +
+ .../current/samples/cpp/Connection_information.cpp |    107 +
+ .../current/samples/cpp/Connection_information.h   |     39 +
+ urg_node2/urg_library/current/samples/cpp/Makefile |     40 +
+ .../current/samples/cpp/Makefile.release           |     21 +
+ .../current/samples/cpp/get_distance.cpp           |     95 +
+ .../current/samples/cpp/get_distance_handshake.cpp |     95 +
+ .../current/samples/cpp/get_distance_intensity.cpp |     85 +
+ .../samples/cpp/get_distance_intensity_io.cpp      |     95 +
+ .../current/samples/cpp/get_distance_io.cpp        |     90 +
+ .../current/samples/cpp/get_multiecho.cpp          |     95 +
+ .../samples/cpp/get_multiecho_intensity.cpp        |    106 +
+ .../current/samples/cpp/sensor_parameter.cpp       |     59 +
+ .../current/samples/cpp/sync_time_stamp.cpp        |     72 +
+ urg_node2/urg_library/current/src/Makefile         |     53 +
+ urg_node2/urg_library/current/src/Makefile.release |     36 +
+ urg_node2/urg_library/current/src/Urg_driver.cpp   |    609 +
+ urg_node2/urg_library/current/src/ticks.cpp        |     69 +
+ urg_node2/urg_library/current/src/urg_connection.c |    111 +
+ urg_node2/urg_library/current/src/urg_debug.c      |     30 +
+ .../urg_library/current/src/urg_ring_buffer.c      |    122 +
+ urg_node2/urg_library/current/src/urg_sensor.c     |   1495 +
+ urg_node2/urg_library/current/src/urg_serial.c     |     74 +
+ .../urg_library/current/src/urg_serial_linux.c     |    251 +
+ .../urg_library/current/src/urg_serial_utils.c     |     21 +
+ .../current/src/urg_serial_utils_linux.c           |     97 +
+ .../current/src/urg_serial_utils_windows.c         |    191 +
+ .../urg_library/current/src/urg_serial_windows.c   |    238 +
+ urg_node2/urg_library/current/src/urg_tcpclient.c  |    353 +
+ urg_node2/urg_library/current/src/urg_utils.c      |    230 +
+ urg_node2/urg_library/current/urg_c-config.in      |     33 +
+ urg_node2/urg_library/current/urg_cpp-config.in    |     33 +
+ urg_node2/urg_library/current/viewers/Makefile     |      7 +
+ .../current/viewers/viewer_sdl/Makefile            |     32 +
+ .../current/viewers/viewer_sdl/plotter_sdl.c       |    298 +
+ .../current/viewers/viewer_sdl/plotter_sdl.h       |     24 +
+ .../current/viewers/viewer_sdl/viewer_sdl.c        |    260 +
+ .../vs2005/c/calculate_xy/calculate_xy.vcproj      |    207 +
+ .../current/vs2005/c/find_port/find_port.vcproj    |    207 +
+ .../vs2005/c/get_distance/get_distance.vcproj      |    207 +
+ .../get_distance_intensity.vcproj                  |    207 +
+ .../vs2005/c/get_multiecho/get_multiecho.vcproj    |    207 +
+ .../get_multiecho_intensity.vcproj                 |    207 +
+ .../c/sensor_parameter/sensor_parameter.vcproj     |    207 +
+ .../c/sync_time_stamp/sync_time_stamp.vcproj       |    207 +
+ urg_node2/urg_library/current/vs2005/c/urg.sln     |     92 +
+ .../urg_library/current/vs2005/c/urg/urg.vcproj    |    201 +
+ .../vs2005/cpp/get_distance/get_distance.vcproj    |    207 +
+ .../get_distance_intensity.vcproj                  |    207 +
+ .../vs2005/cpp/get_multiecho/get_multiecho.vcproj  |    207 +
+ .../get_multiecho_intensity.vcproj                 |    207 +
+ .../cpp/sensor_parameter/sensor_parameter.vcproj   |    207 +
+ .../cpp/sync_time_stamp/sync_time_stamp.vcproj     |    207 +
+ .../urg_library/current/vs2005/cpp/urg_cpp.sln     |     82 +
+ .../current/vs2005/cpp/urg_cpp/urg_cpp.vcproj      |    163 +
+ .../vs2010/c/calculate_xy/calculate_xy.vcxproj     |    168 +
+ .../current/vs2010/c/find_port/find_port.vcxproj   |    168 +
+ .../vs2010/c/get_distance/get_distance.vcxproj     |    168 +
+ .../get_distance_intensity.vcxproj                 |    168 +
+ .../vs2010/c/get_multiecho/get_multiecho.vcxproj   |    168 +
+ .../get_multiecho_intensity.vcxproj                |    168 +
+ .../c/sensor_parameter/sensor_parameter.vcxproj    |    168 +
+ .../c/sync_time_stamp/sync_time_stamp.vcxproj      |    168 +
+ urg_node2/urg_library/current/vs2010/c/urg.sln     |    106 +
+ .../urg_library/current/vs2010/c/urg/urg.vcxproj   |    138 +
+ .../vs2010/cpp/get_distance/get_distance.vcxproj   |    170 +
+ .../get_distance_intensity.vcxproj                 |    164 +
+ .../vs2010/cpp/get_multiecho/get_multiecho.vcxproj |    164 +
+ .../get_multiecho_intensity.vcxproj                |    164 +
+ .../cpp/sensor_parameter/sensor_parameter.vcxproj  |    164 +
+ .../cpp/sync_time_stamp/sync_time_stamp.vcxproj    |    164 +
+ .../urg_library/current/vs2010/cpp/urg_cpp.sln     |    116 +
+ .../current/vs2010/cpp/urg_cpp/urg_cpp.vcxproj     |    184 +
+ .../vs2015/c/calculate_xy/calculate_xy.vcxproj     |    172 +
+ .../current/vs2015/c/find_port/find_port.vcxproj   |    172 +
+ .../vs2015/c/get_distance/get_distance.vcxproj     |    172 +
+ .../get_distance_intensity.vcxproj                 |    172 +
+ .../vs2015/c/get_multiecho/get_multiecho.vcxproj   |    172 +
+ .../get_multiecho_intensity.vcxproj                |    172 +
+ .../c/sensor_parameter/sensor_parameter.vcxproj    |    172 +
+ .../c/sync_time_stamp/sync_time_stamp.vcxproj      |    172 +
+ urg_node2/urg_library/current/vs2015/c/urg.sln     |    108 +
+ .../urg_library/current/vs2015/c/urg/urg.vcxproj   |    142 +
+ .../vs2015/cpp/get_distance/get_distance.vcxproj   |    174 +
+ .../get_distance_intensity.vcxproj                 |    168 +
+ .../vs2015/cpp/get_multiecho/get_multiecho.vcxproj |    168 +
+ .../get_multiecho_intensity.vcxproj                |    168 +
+ .../cpp/sensor_parameter/sensor_parameter.vcxproj  |    168 +
+ .../cpp/sync_time_stamp/sync_time_stamp.vcxproj    |    168 +
+ .../urg_library/current/vs2015/cpp/urg_cpp.sln     |    118 +
+ .../current/vs2015/cpp/urg_cpp/urg_cpp.vcxproj     |    188 +
+ .../vs2017/c/calculate_xy/calculate_xy.vcxproj     |    173 +
+ .../current/vs2017/c/find_port/find_port.vcxproj   |    173 +
+ .../vs2017/c/get_distance/get_distance.vcxproj     |    173 +
+ .../get_distance_intensity.vcxproj                 |    173 +
+ .../get_distance_intensity_io.vcxproj              |    173 +
+ .../c/get_distance_io/get_distance_io.vcxproj      |    173 +
+ .../vs2017/c/get_multiecho/get_multiecho.vcxproj   |    173 +
+ .../get_multiecho_intensity.vcxproj                |    173 +
+ .../c/sensor_parameter/sensor_parameter.vcxproj    |    173 +
+ .../c/sync_time_stamp/sync_time_stamp.vcxproj      |    173 +
+ urg_node2/urg_library/current/vs2017/c/urg.sln     |    111 +
+ .../urg_library/current/vs2017/c/urg/urg.vcxproj   |    143 +
+ .../vs2017/cpp/get_distance/get_distance.vcxproj   |    175 +
+ .../get_distance_intensity.vcxproj                 |    169 +
+ .../get_distance_intensity_io.vcxproj              |    175 +
+ .../cpp/get_distance_io/get_distance_io.vcxproj    |    175 +
+ .../vs2017/cpp/get_multiecho/get_multiecho.vcxproj |    169 +
+ .../get_multiecho_intensity.vcxproj                |    169 +
+ .../cpp/sensor_parameter/sensor_parameter.vcxproj  |    169 +
+ .../cpp/sync_time_stamp/sync_time_stamp.vcxproj    |    169 +
+ .../urg_library/current/vs2017/cpp/urg_cpp.sln     |    121 +
+ .../current/vs2017/cpp/urg_cpp/urg_cpp.vcxproj     |    189 +
+ .../vs2019/c/calculate_xy/calculate_xy.vcxproj     |    173 +
+ .../current/vs2019/c/find_port/find_port.vcxproj   |    173 +
+ .../vs2019/c/get_distance/get_distance.vcxproj     |    173 +
+ .../get_distance_intensity.vcxproj                 |    173 +
+ .../get_distance_intensity_io.vcxproj              |    173 +
+ .../c/get_distance_io/get_distance_io.vcxproj      |    173 +
+ .../vs2019/c/get_multiecho/get_multiecho.vcxproj   |    173 +
+ .../get_multiecho_intensity.vcxproj                |    173 +
+ .../c/sensor_parameter/sensor_parameter.vcxproj    |    173 +
+ .../c/sync_time_stamp/sync_time_stamp.vcxproj      |    173 +
+ urg_node2/urg_library/current/vs2019/c/urg.sln     |    111 +
+ .../urg_library/current/vs2019/c/urg/urg.vcxproj   |    143 +
+ .../vs2019/cpp/get_distance/get_distance.vcxproj   |    175 +
+ .../get_distance_intensity.vcxproj                 |    169 +
+ .../get_distance_intensity_io.vcxproj              |    175 +
+ .../cpp/get_distance_io/get_distance_io.vcxproj    |    175 +
+ .../vs2019/cpp/get_multiecho/get_multiecho.vcxproj |    169 +
+ .../get_multiecho_intensity.vcxproj                |    169 +
+ .../cpp/sensor_parameter/sensor_parameter.vcxproj  |    169 +
+ .../cpp/sync_time_stamp/sync_time_stamp.vcxproj    |    169 +
+ .../urg_library/current/vs2019/cpp/urg_cpp.sln     |    121 +
+ .../current/vs2019/cpp/urg_cpp/urg_cpp.vcxproj     |    189 +
+ .../urg_library/current/windowsexe/cleanobj.bat    |      3 +
+ .../urg_library/current/windowsexe/compile.bat     |     66 +
+ urg_node2/urg_library/split_comment.rb             |    176 +
+ utilities/libraries/.gitkeep                       |      0
+ utilities/libraries/f110_msgs/CMakeLists.txt       |     55 +
+ utilities/libraries/f110_msgs/msg/CarState.msg     |      2 +
+ .../libraries/f110_msgs/msg/CarStateStamped.msg    |      2 +
+ utilities/libraries/f110_msgs/msg/GapData.msg      |      5 +
+ utilities/libraries/f110_msgs/msg/LapData.msg      |      6 +
+ utilities/libraries/f110_msgs/msg/OTWpntArray.msg  |      7 +
+ utilities/libraries/f110_msgs/msg/Obstacle.msg     |     14 +
+ .../libraries/f110_msgs/msg/ObstacleArray.msg      |      2 +
+ utilities/libraries/f110_msgs/msg/OppWpnt.msg      |     17 +
+ .../libraries/f110_msgs/msg/OpponentTrajectory.msg |      4 +
+ utilities/libraries/f110_msgs/msg/PidData.msg      |      8 +
+ utilities/libraries/f110_msgs/msg/Wpnt.msg         |     20 +
+ utilities/libraries/f110_msgs/msg/WpntArray.msg    |      3 +
+ .../libraries/f110_msgs/my_mapping_rules.yaml      |      3 +
+ utilities/libraries/f110_msgs/package.xml          |     28 +
+ .../frenet_conversion/__init__.py                  |      1 +
+ .../frenet_conversion/frenet_converter.py          |    190 +
+ .../frenet_converter_demo_node.py                  |     54 +
+ utilities/libraries/frenet_conversion/package.xml  |     20 +
+ .../frenet_conversion/resource/frenet_conversion   |      0
+ utilities/libraries/frenet_conversion/setup.cfg    |      4 +
+ utilities/libraries/frenet_conversion/setup.py     |     26 +
+ .../frenet_conversion/test/test_copyright.py       |     25 +
+ .../frenet_conversion/test/test_flake8.py          |     25 +
+ .../frenet_conversion/test/test_pep257.py          |     23 +
+ .../libraries/frenet_conversion_cpp/CMakeLists.txt |     69 +
+ utilities/libraries/frenet_conversion_cpp/LICENSE  |     17 +
+ .../frenet_conversion_cpp/frenet_converter_cpp.hpp |    132 +
+ .../libraries/frenet_conversion_cpp/package.xml    |     26 +
+ .../src/frenet_converter_cpp.cpp                   |    350 +
+ utilities/nodes/.gitkeep                           |      0
+ .../frenet_odom_republisher/__init__.py            |      0
+ .../frenet_odom_republisher_node.py                |    135 +
+ .../launch/frenet_odom_republisher_launch.xml      |     41 +
+ .../nodes/frenet_odom_republisher/package.xml      |     21 +
+ .../resource/frenet_odom_republisher               |      0
+ utilities/nodes/frenet_odom_republisher/setup.cfg  |      4 +
+ utilities/nodes/frenet_odom_republisher/setup.py   |     29 +
+ .../frenet_odom_republisher/test/test_copyright.py |     25 +
+ .../frenet_odom_republisher/test/test_flake8.py    |     25 +
+ .../frenet_odom_republisher/test/test_pep257.py    |     23 +
+ .../frenet_odom_republisher_cpp/CMakeLists.txt     |     45 +
+ .../launch/frenet_odom_republisher_launch.xml      |     49 +
+ .../nodes/frenet_odom_republisher_cpp/package.xml  |     28 +
+ .../src/frenet_odom_republisher.cpp                |    180 +
+ utilities/nodes/lap_analyser/LICENSE               |     17 +
+ utilities/nodes/lap_analyser/README.md             |     20 +
+ .../nodes/lap_analyser/lap_analyser/__init__.py    |      0
+ .../lap_analyser/lap_analyser/lap_analyser.py      |    269 +
+ .../lap_analyser/launch/lap_analyser_launch.xml    |      5 +
+ utilities/nodes/lap_analyser/package.xml           |     21 +
+ utilities/nodes/lap_analyser/resource/lap_analyser |      0
+ utilities/nodes/lap_analyser/setup.cfg             |      4 +
+ utilities/nodes/lap_analyser/setup.py              |     29 +
+ .../nodes/lap_analyser/test/test_copyright.py      |     25 +
+ utilities/nodes/lap_analyser/test/test_flake8.py   |     25 +
+ utilities/nodes/lap_analyser/test/test_pep257.py   |     23 +
+ utilities/nodes/map_editor/LICENSE                 |     17 +
+ utilities/nodes/map_editor/README.md               |     80 +
+ .../nodes/map_editor/launch/map_editor_launch.xml  |     78 +
+ utilities/nodes/map_editor/map_editor/__init__.py  |      0
+ utilities/nodes/map_editor/media/workflow.jpg      |    Bin 0 -> 88494 bytes
+ utilities/nodes/map_editor/package.xml             |     26 +
+ utilities/nodes/map_editor/resource/map_editor     |      0
+ utilities/nodes/map_editor/rviz/editor.rviz        |    191 +
+ utilities/nodes/map_editor/setup.cfg               |      4 +
+ utilities/nodes/map_editor/setup.py                |     25 +
+ utilities/nodes/opponent_publisher/LICENSE         |     17 +
+ utilities/nodes/opponent_publisher/README.md       |     60 +
+ .../launch/opponent_publisher_launch.xml           |     20 +
+ .../opponent_publisher/__init__.py                 |      0
+ .../opponent_publisher/collision_detector.py       |    128 +
+ .../opponent_publisher/obstacle_publisher.py       |    124 +
+ utilities/nodes/opponent_publisher/package.xml     |     18 +
+ .../opponent_publisher/resource/opponent_publisher |      0
+ utilities/nodes/opponent_publisher/setup.cfg       |      4 +
+ utilities/nodes/opponent_publisher/setup.py        |     31 +
+ .../nodes/opponent_publisher_cpp/CMakeLists.txt    |     49 +
+ .../launch/opponent_publisher_launch.xml           |     20 +
+ utilities/nodes/opponent_publisher_cpp/package.xml |     31 +
+ .../src/collision_detector.cpp                     |    264 +
+ .../src/opponent_publisher.cpp                     |    223 +
+ utilities/nodes/race_manager/README.md             |    311 +
+ .../race_manager/config/race_manager_params.yaml   |     36 +
+ .../race_manager/launch/race_manager_launch.xml    |     31 +
+ utilities/nodes/race_manager/package.xml           |     23 +
+ .../nodes/race_manager/race_manager/__init__.py    |      0
+ .../nodes/race_manager/race_manager/diagnose.py    |    186 +
+ .../race_manager/race_manager/dump_candidates.py   |    105 +
+ .../race_manager/race_manager/obstacle_spawner.py  |    250 +
+ .../nodes/race_manager/race_manager/placement.py   |    338 +
+ .../nodes/race_manager/race_manager/report.py      |    380 +
+ .../nodes/race_manager/race_manager/scorer.py      |    288 +
+ utilities/nodes/race_manager/race_manager/track.py |     71 +
+ utilities/nodes/race_manager/resource/race_manager |      0
+ utilities/nodes/race_manager/setup.cfg             |      4 +
+ utilities/nodes/race_manager/setup.py              |     34 +
+ .../nodes/race_manager/test/test_placement.py      |    151 +
+ utilities/nodes/race_manager/test/test_report.py   |     61 +
+ utilities/nodes/race_manager/test/test_scoring.py  |     40 +
+ utilities/nodes/raceline_editor_wpnt/package.xml   |     21 +
+ .../raceline_editor_wpnt/__init__.py               |      0
+ .../raceline_editor_wpnt/raceline_editor_wpnt.py   |    826 +
+ .../resource/raceline_editor_wpnt                  |      1 +
+ utilities/nodes/raceline_editor_wpnt/setup.cfg     |      4 +
+ utilities/nodes/raceline_editor_wpnt/setup.py      |     27 +
+ utilities/nodes/slam_tuner/.gitignore              |      2 +
+ utilities/nodes/slam_tuner/README.md               |     51 +
+ utilities/nodes/slam_tuner/config/f110_2d.lua      |     52 +
+ utilities/nodes/slam_tuner/config/f110_2d_loc.lua  |     60 +
+ .../config/f110_description/CMakeLists.txt         |    181 +
+ .../config/f110_description/meshes/chassis.STL     |    Bin 0 -> 16284 bytes
+ .../config/f110_description/meshes/chassis.dae     |     68 +
+ .../config/f110_description/meshes/cone.dae        |    123 +
+ .../config/f110_description/meshes/hokuyo.dae      |    253 +
+ .../f110_description/meshes/left_front_wheel.STL   |    Bin 0 -> 81684 bytes
+ .../f110_description/meshes/left_front_wheel.dae   |     68 +
+ .../f110_description/meshes/left_rear_wheel.STL    |    Bin 0 -> 81684 bytes
+ .../f110_description/meshes/left_rear_wheel.dae    |     68 +
+ .../meshes/left_steering_hinge.STL                 |    Bin 0 -> 117684 bytes
+ .../meshes/left_steering_hinge.dae                 |     68 +
+ .../config/f110_description/meshes/parking_1.dae   |    310 +
+ .../f110_description/meshes/right_front_wheel.STL  |    Bin 0 -> 81684 bytes
+ .../f110_description/meshes/right_front_wheel.dae  |     68 +
+ .../f110_description/meshes/right_rear_wheel.STL   |    Bin 0 -> 81684 bytes
+ .../f110_description/meshes/right_rear_wheel.dae   |     68 +
+ .../meshes/right_steering_hinge.STL                |    Bin 0 -> 117684 bytes
+ .../meshes/right_steering_hinge.dae                |     68 +
+ .../f110_description/meshes/walker_racecourse.dae  |    506 +
+ .../models/MIT_Tunnel/model.config                 |     11 +
+ .../f110_description/models/MIT_Tunnel/model.sdf   |    917 +
+ .../ar_tags/marker0/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker0/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker0/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker0/marker0/model.config    |     19 +
+ .../ar_tags/marker0/materials/textures/Marker0.png |    Bin 0 -> 392 bytes
+ .../models/ar_tags/marker0/meshes/Marker0.dae      |    125 +
+ .../models/ar_tags/marker0/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker0/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker0/model.config            |     17 +
+ .../models/ar_tags/marker0/model.sdf               |     14 +
+ .../ar_tags/marker1/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker1/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker1/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker1/marker0/model.config    |     19 +
+ .../ar_tags/marker1/materials/textures/Marker1.png |    Bin 0 -> 439 bytes
+ .../models/ar_tags/marker1/meshes/Marker1.dae      |    125 +
+ .../models/ar_tags/marker1/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker1/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker1/model.config            |     17 +
+ .../models/ar_tags/marker1/model.sdf               |     14 +
+ .../ar_tags/marker10/marker0/marker0/model-1_5.sdf |     15 +
+ .../ar_tags/marker10/marker0/marker0/model.config  |     19 +
+ .../models/ar_tags/marker10/marker0/model-1_5.sdf  |     15 +
+ .../models/ar_tags/marker10/marker0/model.config   |     19 +
+ .../marker10/materials/textures/Marker10.png       |    Bin 0 -> 388 bytes
+ .../models/ar_tags/marker10/meshes/Marker10.dae    |    125 +
+ .../models/ar_tags/marker10/model-1_4.sdf          |     14 +
+ .../models/ar_tags/marker10/model-1_5.sdf          |     14 +
+ .../models/ar_tags/marker10/model.config           |     17 +
+ .../models/ar_tags/marker10/model.sdf              |     14 +
+ .../ar_tags/marker11/marker0/marker0/model-1_5.sdf |     15 +
+ .../ar_tags/marker11/marker0/marker0/model.config  |     19 +
+ .../models/ar_tags/marker11/marker0/model-1_5.sdf  |     15 +
+ .../models/ar_tags/marker11/marker0/model.config   |     19 +
+ .../marker11/materials/textures/Marker11.png       |    Bin 0 -> 369 bytes
+ .../models/ar_tags/marker11/meshes/Marker11.dae    |    125 +
+ .../models/ar_tags/marker11/model-1_4.sdf          |     14 +
+ .../models/ar_tags/marker11/model-1_5.sdf          |     14 +
+ .../models/ar_tags/marker11/model.config           |     17 +
+ .../models/ar_tags/marker11/model.sdf              |     14 +
+ .../ar_tags/marker12/marker0/marker0/model-1_5.sdf |     15 +
+ .../ar_tags/marker12/marker0/marker0/model.config  |     19 +
+ .../models/ar_tags/marker12/marker0/model-1_5.sdf  |     15 +
+ .../models/ar_tags/marker12/marker0/model.config   |     19 +
+ .../marker12/materials/textures/Marker12.png       |    Bin 0 -> 388 bytes
+ .../models/ar_tags/marker12/meshes/Marker12.dae    |    125 +
+ .../models/ar_tags/marker12/model-1_4.sdf          |     14 +
+ .../models/ar_tags/marker12/model-1_5.sdf          |     14 +
+ .../models/ar_tags/marker12/model.config           |     17 +
+ .../models/ar_tags/marker12/model.sdf              |     14 +
+ .../ar_tags/marker13/marker0/marker0/model-1_5.sdf |     15 +
+ .../ar_tags/marker13/marker0/marker0/model.config  |     19 +
+ .../models/ar_tags/marker13/marker0/model-1_5.sdf  |     15 +
+ .../models/ar_tags/marker13/marker0/model.config   |     19 +
+ .../marker13/materials/textures/Marker13.png       |    Bin 0 -> 378 bytes
+ .../models/ar_tags/marker13/meshes/Marker13.dae    |    125 +
+ .../models/ar_tags/marker13/model-1_4.sdf          |     14 +
+ .../models/ar_tags/marker13/model-1_5.sdf          |     14 +
+ .../models/ar_tags/marker13/model.config           |     17 +
+ .../models/ar_tags/marker13/model.sdf              |     14 +
+ .../ar_tags/marker14/marker0/marker0/model-1_5.sdf |     15 +
+ .../ar_tags/marker14/marker0/marker0/model.config  |     19 +
+ .../models/ar_tags/marker14/marker0/model-1_5.sdf  |     15 +
+ .../models/ar_tags/marker14/marker0/model.config   |     19 +
+ .../marker14/materials/textures/Marker14.png       |    Bin 0 -> 384 bytes
+ .../models/ar_tags/marker14/meshes/Marker14.dae    |    125 +
+ .../models/ar_tags/marker14/model-1_4.sdf          |     14 +
+ .../models/ar_tags/marker14/model-1_5.sdf          |     14 +
+ .../models/ar_tags/marker14/model.config           |     17 +
+ .../models/ar_tags/marker14/model.sdf              |     14 +
+ .../ar_tags/marker15/marker0/marker0/model-1_5.sdf |     15 +
+ .../ar_tags/marker15/marker0/marker0/model.config  |     19 +
+ .../models/ar_tags/marker15/marker0/model-1_5.sdf  |     15 +
+ .../models/ar_tags/marker15/marker0/model.config   |     19 +
+ .../marker15/materials/textures/Marker15.png       |    Bin 0 -> 380 bytes
+ .../models/ar_tags/marker15/meshes/Marker15.dae    |    125 +
+ .../models/ar_tags/marker15/model-1_4.sdf          |     14 +
+ .../models/ar_tags/marker15/model-1_5.sdf          |     14 +
+ .../models/ar_tags/marker15/model.config           |     17 +
+ .../models/ar_tags/marker15/model.sdf              |     14 +
+ .../ar_tags/marker16/marker0/marker0/model-1_5.sdf |     15 +
+ .../ar_tags/marker16/marker0/marker0/model.config  |     19 +
+ .../models/ar_tags/marker16/marker0/model-1_5.sdf  |     15 +
+ .../models/ar_tags/marker16/marker0/model.config   |     19 +
+ .../marker16/materials/textures/Marker16.png       |    Bin 0 -> 388 bytes
+ .../models/ar_tags/marker16/meshes/Marker16.dae    |    125 +
+ .../models/ar_tags/marker16/model-1_4.sdf          |     14 +
+ .../models/ar_tags/marker16/model-1_5.sdf          |     14 +
+ .../models/ar_tags/marker16/model.config           |     17 +
+ .../models/ar_tags/marker16/model.sdf              |     14 +
+ .../ar_tags/marker17/marker0/marker0/model-1_5.sdf |     15 +
+ .../ar_tags/marker17/marker0/marker0/model.config  |     19 +
+ .../models/ar_tags/marker17/marker0/model-1_5.sdf  |     15 +
+ .../models/ar_tags/marker17/marker0/model.config   |     19 +
+ .../marker17/materials/textures/Marker17.png       |    Bin 0 -> 398 bytes
+ .../models/ar_tags/marker17/meshes/Marker17.dae    |    125 +
+ .../models/ar_tags/marker17/model-1_4.sdf          |     14 +
+ .../models/ar_tags/marker17/model-1_5.sdf          |     14 +
+ .../models/ar_tags/marker17/model.config           |     17 +
+ .../models/ar_tags/marker17/model.sdf              |     14 +
+ .../ar_tags/marker2/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker2/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker2/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker2/marker0/model.config    |     19 +
+ .../ar_tags/marker2/materials/textures/Marker2.png |    Bin 0 -> 379 bytes
+ .../models/ar_tags/marker2/meshes/Marker2.dae      |    125 +
+ .../models/ar_tags/marker2/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker2/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker2/model.config            |     17 +
+ .../models/ar_tags/marker2/model.sdf               |     14 +
+ .../ar_tags/marker3/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker3/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker3/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker3/marker0/model.config    |     19 +
+ .../ar_tags/marker3/materials/textures/Marker3.png |    Bin 0 -> 386 bytes
+ .../models/ar_tags/marker3/meshes/Marker3.dae      |    125 +
+ .../models/ar_tags/marker3/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker3/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker3/model.config            |     17 +
+ .../models/ar_tags/marker3/model.sdf               |     14 +
+ .../ar_tags/marker4/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker4/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker4/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker4/marker0/model.config    |     19 +
+ .../ar_tags/marker4/materials/textures/Marker4.png |    Bin 0 -> 378 bytes
+ .../models/ar_tags/marker4/meshes/Marker4.dae      |    125 +
+ .../models/ar_tags/marker4/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker4/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker4/model.config            |     17 +
+ .../models/ar_tags/marker4/model.sdf               |     14 +
+ .../ar_tags/marker5/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker5/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker5/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker5/marker0/model.config    |     19 +
+ .../ar_tags/marker5/materials/textures/Marker5.png |    Bin 0 -> 385 bytes
+ .../models/ar_tags/marker5/meshes/Marker5.dae      |    125 +
+ .../models/ar_tags/marker5/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker5/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker5/model.config            |     17 +
+ .../models/ar_tags/marker5/model.sdf               |     14 +
+ .../ar_tags/marker6/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker6/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker6/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker6/marker0/model.config    |     19 +
+ .../ar_tags/marker6/materials/textures/Marker6.png |    Bin 0 -> 378 bytes
+ .../models/ar_tags/marker6/meshes/Marker6.dae      |    125 +
+ .../models/ar_tags/marker6/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker6/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker6/model.config            |     17 +
+ .../models/ar_tags/marker6/model.sdf               |     14 +
+ .../ar_tags/marker7/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker7/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker7/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker7/marker0/model.config    |     19 +
+ .../ar_tags/marker7/materials/textures/Marker7.png |    Bin 0 -> 389 bytes
+ .../models/ar_tags/marker7/meshes/Marker7.dae      |    125 +
+ .../models/ar_tags/marker7/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker7/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker7/model.config            |     17 +
+ .../models/ar_tags/marker7/model.sdf               |     14 +
+ .../ar_tags/marker8/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker8/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker8/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker8/marker0/model.config    |     19 +
+ .../ar_tags/marker8/materials/textures/Marker8.png |    Bin 0 -> 383 bytes
+ .../models/ar_tags/marker8/meshes/Marker8.dae      |    125 +
+ .../models/ar_tags/marker8/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker8/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker8/model.config            |     17 +
+ .../models/ar_tags/marker8/model.sdf               |     14 +
+ .../ar_tags/marker9/marker0/marker0/model-1_5.sdf  |     15 +
+ .../ar_tags/marker9/marker0/marker0/model.config   |     19 +
+ .../models/ar_tags/marker9/marker0/model-1_5.sdf   |     15 +
+ .../models/ar_tags/marker9/marker0/model.config    |     19 +
+ .../ar_tags/marker9/materials/textures/Marker9.png |    Bin 0 -> 377 bytes
+ .../models/ar_tags/marker9/meshes/Marker9.dae      |    125 +
+ .../models/ar_tags/marker9/model-1_4.sdf           |     14 +
+ .../models/ar_tags/marker9/model-1_5.sdf           |     14 +
+ .../models/ar_tags/marker9/model.config            |     17 +
+ .../models/ar_tags/marker9/model.sdf               |     14 +
+ .../f110_description/models/cone/model.config      |      7 +
+ .../config/f110_description/models/cone/model.sdf  |     27 +
+ .../f110_description/models/parking_1/model.config |     10 +
+ .../f110_description/models/parking_1/model.sdf    |     22 +
+ .../models/walker_racecourse/model.config          |     10 +
+ .../models/walker_racecourse/model.sdf             |     22 +
+ .../slam_tuner/config/f110_description/package.xml |     49 +
+ .../config/f110_description/urdf/F110.xacro        |    274 +
+ .../config/f110_description/urdf/macros.xacro      |    141 +
+ .../config/f110_description/urdf/materials.xacro   |     36 +
+ .../config/f110_description/urdf/racecar.gazebo    |    135 +
+ .../config/f110_description/urdf/racecar.xacro     |    274 +
+ .../nodes/slam_tuner/launch/ekf_sim_launch.py      |     36 +
+ utilities/nodes/slam_tuner/launch/tuner_launch.xml |     57 +
+ utilities/nodes/slam_tuner/package.xml             |     20 +
+ utilities/nodes/slam_tuner/resource/slam_tuner     |      0
+ utilities/nodes/slam_tuner/rviz/tuner.rviz         |    369 +
+ utilities/nodes/slam_tuner/rviz/tuner_rviz.rviz    |    419 +
+ utilities/nodes/slam_tuner/setup.cfg               |      4 +
+ utilities/nodes/slam_tuner/setup.py                |     33 +
+ utilities/nodes/slam_tuner/slam_tuner/__init__.py  |      0
+ .../slam_tuner/slam_tuner/errormetrics/__init__.py |      0
+ .../slam_tuner/slam_tuner/errormetrics/csv_io.py   |     41 +
+ .../slam_tuner/errormetrics/plot_things.py         |     43 +
+ .../slam_tuner/slam_tuner/errormetrics/utils.py    |     70 +
+ .../nodes/slam_tuner/slam_tuner/path_recorder.py   |     53 +
+ .../slam_tuner/slam_tuner/reconstruction_error.py  |    342 +
+ utilities/nodes/slam_tuner/slam_tuner/setup.py     |     17 +
+ utilities/nodes/slam_tuner/test/test_copyright.py  |     25 +
+ utilities/nodes/slam_tuner/test/test_flake8.py     |     25 +
+ utilities/nodes/slam_tuner/test/test_pep257.py     |     23 +
+ utilities/nodes/sombrero_visualization/.gitkeep    |      0
+ utilities/nodes/speed_scaler/package.xml           |     21 +
+ utilities/nodes/speed_scaler/resource/speed_scaler |      0
+ utilities/nodes/speed_scaler/setup.cfg             |      4 +
+ utilities/nodes/speed_scaler/setup.py              |     26 +
+ .../nodes/speed_scaler/speed_scaler/__init__.py    |      0
+ .../speed_scaler/speed_scaler/speed_scaler.py      |     65 +
+ 1807 files changed, 647005 insertions(+)
