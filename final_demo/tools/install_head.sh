@@ -47,6 +47,10 @@ echo "[3/4] particle_filter 빌드"
 source /opt/ros/humble/setup.bash
 cd "$WS" && colcon build --packages-select particle_filter $EXTRA || fail "빌드에 실패했습니다."
 
+# "docker commit" keeps file times only to the second, and numba ties its caches to the exact time of the source
+# file: an image made from this container would compile again on its first run (rehearsal r9_image: 0 laps, 3 of 3).
+find "$WS" -name '*.py' -exec sh -c 'for f; do touch -c -d "@$(stat -c %Y "$f")" "$f"; done' _ {} + 2>/dev/null
+
 echo "[4/4] 첫 실행 준비: 화면 없이 한 번 짧게 달려 numba 컴파일(시뮬레이터·주행 코드)을 끝냅니다. 2~5분 걸립니다."
 # In a fresh container the simulator compiles its obstacle ray casting when the first obstacles appear and
 # nearly stops for about 35 s; a car that starts then loses its localization. This dry run leaves the caches.
