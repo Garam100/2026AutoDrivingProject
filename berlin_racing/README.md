@@ -11,6 +11,16 @@
 
 ## Berlin 시뮬레이션 실행
 
+최종 데모에서는 아래 과정을 스크립트 세 개로 묶었다(이석규). 터미널마다 한 줄씩 실행한다. 자세한 내용은 맨 아래 "GT 없는 검출·좁은 틈 통과·재배치" 절.
+
+```bash
+bash /home/misys/forza_ws/race_stack/final_demo/1_stack.sh        # 시뮬레이터, RViz, PF·EKF, LiDAR 속도, 검출기, 시작 자세
+bash /home/misys/forza_ws/race_stack/final_demo/2_race.sh 3       # race manager, 끝의 숫자가 장애물 수
+bash /home/misys/forza_ws/race_stack/final_demo/3_drive.sh        # 추적기·플래너·제어기
+```
+
+아래는 같은 일을 손으로 하는 절차다.
+
 교수님 Docker 컨테이너에서 공개 Berlin 지도를 `stack_master/maps/berlin`에 둔다. 각 터미널에서 ROS2와 빌드된 스택을 불러온 뒤, 이 패키지와 `berlin_trajectory_driver.py`, `sensor_speed_odom.py`가 함께 있는 디렉터리로 이동한다.
 
 ```bash
@@ -34,11 +44,12 @@ ros2 launch "$BERLIN_LAUNCH_DIR/sensor-speed.launch.xml" map_name:=berlin pose_s
 python3 sensor_speed_odom.py --laser-offset "$(cat "$BERLIN_LAUNCH_DIR/laser-offset.txt")"
 ```
 
-세 번째 터미널에서 교수님 검출기를 실행한다.
+세 번째 터미널에서 교수님 검출기를 실행한다. `/tf`를 우리 추적기가 PF 자세로 만든 `/berlin/detector_tf`로 remap해서 띄운다. `perception_launch.xml`로 그냥 띄우면 검출기가 `/tf`에 있는 시뮬레이터의 실제 자세(GT)로 장애물을 지도에 올리므로 쓰지 않는다(이석규).
 
 ```bash
-ros2 launch perception_cpp perception_launch.xml \
-  param_file:="$(ros2 pkg prefix --share stack_master)/config/opponent_tracker_params_cpp.yaml"
+ros2 run perception_cpp detect --ros-args -r __node:=detect \
+  --params-file "$(ros2 pkg prefix --share stack_master)/config/opponent_tracker_params_cpp.yaml" \
+  -r /tf:=/berlin/detector_tf -r /tf_static:=/berlin/detector_tf_static
 ```
 
 교수님 절차대로 RViz에서 PF 초기 자세를 맞추고 Race Manager를 실행한다. 아래는 장애물 3개·자체 시드 2027 예시다.
@@ -98,5 +109,22 @@ python3 berlin_trajectory_driver.py "$BERLIN_MAP_DIR" --node planner --node cont
 현재 코드(2026-12-09): seed 2051~2070 20조건 × 10랩에서 충돌 0, 19/20 완주, 완주 19조건 평균 10.39초, 최고 랩 8.94초(시뮬레이션, 각 조건 한 회). 헤어핀 출구 시케인 배치(seed 2055/3, 2072/3, 2080/5, 2083/5)에서는 실행에 따라 충돌 없이 멈춘다. 자세한 내용은 아래 문서 2.4~2.5절.
 
 시험 결과와 비교는 [`docs/lsk_berlin_speed_results.md`](../docs/lsk_berlin_speed_results.md)에 있다.
+
+## GT 없는 검출·좁은 틈 통과·재배치 (이석규, 2026-12-10~12)
+
+- `perception.py` `relay_detector_tf`: 기본 검출 노드는 TF `map → 스캔 frame`으로 장애물을 지도에 올리는데 `/tf`의 그 변환은 시뮬레이터의 실제 자세다. PF의 `map → laser` 변환을 스캔 frame 이름으로 `/berlin/detector_tf`에 다시 내고, 검출기는 `/tf`를 이 토픽으로 remap해서 띄운다. 검출기가 볼 수 있는 자세는 PF 추정값뿐이다. 검출기 소스는 건드리지 않았다.
+- `perception.py` `detector_holds`: 차가 장애물 옆에 오면 스캔 추적이 끊기고 검출기 추적값(차 쪽으로 5~14 cm 치우침)으로 바뀌던 것을, 확정된 스캔 추적은 자기 중심값을 유지하게 했다.
+- `planner.py` `entry_guides`, `route_aligned`, `kinematic_route`: 굽은 구간에 장애물이 겹친 배치에서 넓고 이른 진입을 먼저 시도하고, 격자 경로가 차 방향과 어긋나면 조향 한계 안에서 칸마다 최선 상태 하나를 남기는 탐색으로 경로를 찾는다. 좌표나 구간 번호는 쓰지 않는다.
+- `particle_filter.py`: 2D Pose Estimate로 차를 옮기면 0.3초 동안 오도메트리 변화를 버리고 같은 자세로 입자를 다시 뿌린다(옮긴 뒤 위치를 잃던 문제). map_server가 아직 활성화 전이면 지도를 다시 요청한다(시작 때 노드가 죽던 문제).
+- `final_demo/`: 실행 스크립트 `1_stack.sh`, `2_race.sh`, `3_drive.sh`, `stop.sh`와 설치 스크립트 생성기 `tools/make_install.sh`.
+
+현재 코드(2026-12-12, 12-11 공지의 채점기·시작 자세, 센서 노이즈를 직접 넣은 시험, seed 2071~2090 20조건, 각 조건 한 회):
+
+| 환경 | 장애물 1개 | 3개 | 5개 | 충돌 |
+|---|---|---|---|---|
+| 실습실 PC: 첫 세션 10랩 / 묶음 최고 랩 | 6/6 / 8.82초 | 5/6 / 9.10초 | 7/8 / 9.58초 | 0 |
+| 노트북: 첫 세션 10랩 / 묶음 최고 랩 | 6/6 / 9.06초 | 5/6 / 9.39초 | 7/8 / 9.89초 | 0 |
+
+10랩을 못 채운 두 조건(2072/3, 2080/5)은 6랩 뒤 헤어핀 출구에서 충돌 없이 멈춘다. 일부러 고른 정지 seed 12조건에서는 10랩 세션 9/12이고, 975/3에서 출발 직후 벽에 1회 닿았다(같은 조건 7회 중 1회). 자세한 내용은 아래 문서 2.6절.
 
 `/local_waypoints`는 `f110_msgs/WpntArray`이고, 우리 제어기는 점마다 지도 좌표·진행 방향·곡률·목표 속도를 읽는다. 팀 추적기는 장애물이 없을 때도 빈 `ObstacleArray`를 발행해야 한다. 우리 제어기와 팀 제어기 중 하나만 `/drive`를 발행하도록 실행한다.

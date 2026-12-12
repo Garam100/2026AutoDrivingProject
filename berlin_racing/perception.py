@@ -5,7 +5,7 @@ import math
 import time
 
 from f110_msgs.msg import Obstacle, ObstacleArray
-from geometry_msgs.msg import Point32, PoseStamped
+from geometry_msgs.msg import Point32, PoseStamped, TransformStamped
 from nav_msgs.msg import Odometry
 import numpy as np
 from rclpy.node import Node
@@ -15,7 +15,7 @@ from sensor_msgs.msg import ChannelFloat32, LaserScan, PointCloud
 from tf2_msgs.msg import TFMessage
 
 from .motion import odometry
-from .topics import FOOTPRINT_TOPIC, OBSTACLE_TOPIC, WALL_FIX_TOPIC
+from .topics import DETECTOR_TF_TOPIC, FOOTPRINT_TOPIC, OBSTACLE_TOPIC, WALL_FIX_TOPIC
 
 
 @dataclass
@@ -123,11 +123,13 @@ def obstacle_surfaces(scan, laser, yaw, course, wall_margin=.12, visible_ends=Fa
 
 
 class ObstacleTracker(Node):
-    # __init__ 함수는 Kimwoo666 담당
+    # __init__ 함수는 Kimwoo666 담당 (수정: 이석규)
     def __init__(self, course):
         super().__init__('berlin_obstacle_tracker')
         self.course = course
         self.pose = None
+        self.scan_frame = None  # (수정: 이석규) frame name of /scan, for relay_detector_tf
+        self.detector_tf = self.create_publisher(TFMessage, DETECTOR_TF_TOPIC, 100)  # (수정: 이석규)
         self.tracks, self.detector_tracks = [], []
         self.detector_stamp = -math.inf
         self.next_id = 0
@@ -148,7 +150,7 @@ class ObstacleTracker(Node):
     def read_pose(self, message):
         self.pose = odometry(message)
 
-    # read_pf_transform 함수는 Kimwoo666 담당
+    # read_pf_transform 함수는 Kimwoo666 담당 (수정: 이석규)
     def read_pf_transform(self, message):
         for transform in message.transforms:
             if transform.header.frame_id != 'map' or transform.child_frame_id != 'laser':
@@ -159,6 +161,22 @@ class ObstacleTracker(Node):
             h = transform.header.stamp
             stamp = h.sec+h.nanosec*1.e-9
             self.pf_scan_times.append((stamp, position.x, position.y, yaw))
+            self.relay_detector_tf(transform, yaw)  # (수정: 이석규)
+
+    # relay_detector_tf 함수는 이석규 담당
+    def relay_detector_tf(self, transform, yaw):
+        """Give the stock detect node the particle filter pose. detect places obstacles on the map with
+        TF map -> <scan frame>; on /tf that transform comes from the simulator's true pose (ground truth).
+        The PF's transform is republished here under the scan's frame name, and detect is started with /tf
+        remapped to this topic, so the PF is its only pose source. The PF's map -> laser transform holds the
+        base link position (the PF subtracts the laser offset), so the .27 m laser offset is added back."""
+        if self.scan_frame is None:
+            return
+        relayed = TransformStamped(header=transform.header, child_frame_id=self.scan_frame)
+        relayed.transform.rotation = transform.transform.rotation
+        relayed.transform.translation.x = transform.transform.translation.x+.27*math.cos(yaw)
+        relayed.transform.translation.y = transform.transform.translation.y+.27*math.sin(yaw)
+        self.detector_tf.publish(TFMessage(transforms=[relayed]))
 
     # scan_pose_stamp 함수는 Kimwoo666 담당
     def scan_pose_stamp(self, xy, yaw, published):
@@ -169,8 +187,9 @@ class ObstacleTracker(Node):
                 return stamp
         return published
 
-    # read_scan 함수는 Kimwoo666 담당
+    # read_scan 함수는 Kimwoo666 담당 (수정: 이석규)
     def read_scan(self, message):
+        self.scan_frame = message.header.frame_id  # (수정: 이석규)
         now = time.monotonic()
         if self.pose is None or now-self.last_localization < .048:
             return
@@ -293,11 +312,22 @@ class ObstacleTracker(Node):
                 self.cleared_detector_tracks += 1
         self.detector_tracks[:] = kept
 
-    # update_tracks 함수는 Kimwoo666 담당
+    # detector_holds 함수는 이석규 담당
+    def detector_holds(self, track, now):
+        """True for a confirmed scan track that the stock detector still reports (a live detector track
+        within .38 m). Obstacles stand still, and the centre fitted from afar is within 2 cm of the real one;
+        the detector's centre beside the car lies 5-14 cm toward the car and closed gaps the car was
+        already passing through. Such a track stays published past its lifetime, at its own centre."""
+        return track.full_seen and track.count >= 4 and any(
+            other.count >= 3 and now-other.seen < .64 and np.linalg.norm(other.xy-track.xy) <= .38
+            for other in self.detector_tracks)
+
+    # update_tracks 함수는 Kimwoo666 담당 (수정: 이석규)
     def update_tracks(self, observed, laser, now, tracks=None, lifetime=.46):
         if tracks is None:
             tracks = self.tracks
-        tracks[:] = [track for track in tracks if now-track.seen < lifetime]
+        tracks[:] = [track for track in tracks if now-track.seen < lifetime
+                     or (tracks is self.tracks and self.detector_holds(track, now))]
         unmatched = list(tracks)
         for xy, radius, surface, full_seen in observed:
             match = min(unmatched, key=lambda track: np.linalg.norm(track.xy-xy), default=None)
@@ -323,12 +353,13 @@ class ObstacleTracker(Node):
                     match.surface = surface
                     match.surface_at = now
 
-    # publish_tracks 함수는 Kimwoo666 담당
+    # publish_tracks 함수는 Kimwoo666 담당 (수정: 이석규)
     def publish_tracks(self, now):
         xy = self.pose[0]
         tracks = [track for track in self.tracks
                   if track.count >= (2 if track.full_seen else 3)
-                  and now-track.seen < .46 and np.linalg.norm(track.xy-xy) < 13.]
+                  and (now-track.seen < .46 or self.detector_holds(track, now))
+                  and np.linalg.norm(track.xy-xy) < 13.]
         extra = [track for track in self.detector_tracks
                  if track.count >= 3 and now-track.seen < .64
                  and np.linalg.norm(track.xy-xy) < 13.

@@ -60,6 +60,7 @@ class ParticleFiler(Node):
     This class implements Monte Carlo Localization based on odometry and a laser scanner.
     '''
 
+    # __init__ 함수 (수정: 이석규)
     def __init__(self):
         super().__init__('particle_filter')
 
@@ -110,6 +111,7 @@ class ParticleFiler(Node):
         self.MOTION_DISPERSION_X     = self.get_parameter('motion_dispersion_x').value
         self.MOTION_DISPERSION_Y     = self.get_parameter('motion_dispersion_y').value
         self.MOTION_DISPERSION_THETA = self.get_parameter('motion_dispersion_theta').value
+        self.LASER_OFFSET = 0.27  # laser ahead of base_link; same value the pose output subtracts
         
         # various data containers used in the MCL algorithm
         self.MAX_RANGE_PX = None
@@ -121,6 +123,7 @@ class ParticleFiler(Node):
         self.lidar_initialized = False
         self.odom_initialized = False
         self.last_pose = None
+        self.reposed = None  # (수정: 이석규) (settle deadline, clicked pose) after a 2D Pose Estimate
         self.laser_angles = None
         self.downsampled_angles = None
         self.range_method = None
@@ -198,6 +201,7 @@ class ParticleFiler(Node):
 
         self.get_logger().info('Finished initializing, waiting on messages...')
 
+    # get_omap 함수 (수정: 이석규)
     def get_omap(self):
         '''
         Fetch the occupancy grid map from the map_server instance, and initialize the correct
@@ -206,10 +210,14 @@ class ParticleFiler(Node):
 
         while not self.map_client.wait_for_service(timeout_sec=1.0):
             self.get_logger().info('Get map service not available, waiting...')
-        req = GetMap.Request()
-        future = self.map_client.call_async(req)
-        rclpy.spin_until_future_complete(self, future)
-        map_msg = future.result().map
+        while True:  # (수정: 이석규) a map_server that is not active yet answers with an empty map
+            future = self.map_client.call_async(GetMap.Request())
+            rclpy.spin_until_future_complete(self, future)
+            map_msg = future.result().map
+            if map_msg.info.resolution > 0.:
+                break
+            self.get_logger().info('Map server not active yet, asking again...')
+            time.sleep(0.5)
         self.map_info = map_msg.info
 
         oMap = range_libc.PyOMap(map_msg)
@@ -276,6 +284,7 @@ class ParticleFiler(Node):
         
         return
 
+    # visualize 함수 (수정: 이석규)
     def visualize(self):
         '''
         Publish various visualization messages.
@@ -286,7 +295,7 @@ class ParticleFiler(Node):
         if self.pose_pub.get_subscription_count() > 0 and isinstance(self.inferred_pose, np.ndarray):
             # Publish the inferred pose for visualization
             ps = PoseStamped()
-            ps.header.stamp = self.get_clock().now().to_msg()
+            ps.header.stamp = getattr(self, 'pose_stamp', None) or self.get_clock().now().to_msg()
             ps.header.frame_id = 'map'
             ps.pose.position.x = self.inferred_pose[0]
             ps.pose.position.y = self.inferred_pose[1]
@@ -333,6 +342,7 @@ class ParticleFiler(Node):
         ls.ranges = ranges.tolist()
         self.pub_fake_scan.publish(ls)
 
+    # lidarCB 함수 (수정: 이석규)
     def lidarCB(self, msg):
         '''
         Initializes reused buffers, and stores the relevant laser scanner data for later use.
@@ -349,8 +359,10 @@ class ParticleFiler(Node):
         # Inf/NaN 처리: Inf는 최대거리로, NaN은 최대거리(또는 0)로 통일
         r[~np.isfinite(r)] = self.MAX_RANGE_METERS
         self.downsampled_ranges = r
+        self.scan_stamp = msg.header.stamp
         self.lidar_initialized = True
 
+    # odomCB 함수 (수정: 이석규)
     def odomCB(self, msg):
         '''
         Store deltas between consecutive odometry messages in the coordinate space of the car.
@@ -365,13 +377,33 @@ class ParticleFiler(Node):
         pose = np.array([position[0], position[1], orientation])
         self.current_speed = msg.twist.twist.linear.x
 
+        if self.reposed is not None:
+            # (수정: 이석규) A 2D Pose Estimate moves the car in the simulator. Its IMU heading jumps with
+            # the car, the EKF yaw follows in one step, and that step would turn the cloud just drawn
+            # around the clicked pose (1.8 m and 130-180 deg off, never recovered; results rp4_pd2_s979_o3).
+            # Odometry is dropped while this settles, then the cloud is drawn again for scans that are
+            # all from the new place.
+            deadline, clicked = self.reposed
+            self.last_pose = pose
+            self.odometry_data = np.zeros(3)
+            if time.time() >= deadline:
+                self.reposed = None
+                self.initialize_particles_pose(clicked)
+            self.update()
+            return
         if isinstance(self.last_pose, np.ndarray):
             # changes in x,y,theta in local coordinate system of the car
             rot = Utils.rotation_matrix(-self.last_pose[2])
             delta = np.array([position - self.last_pose[0:2]]).transpose()
             local_delta = (rot*delta).transpose()
             
-            self.odometry_data = np.array([local_delta[0,0], local_delta[0,1], orientation - self.last_pose[2]])
+            # the particles are laser poses (ray casts start at the particle, the output subtracts the
+            # laser offset), but the odometry moves the base link. A heading change d swings the laser,
+            # which sits LASER_OFFSET ahead of the base link, by offset*(cos d - 1, sin d) in the old
+            # frame; leaving that out drags the cloud sideways in every corner.
+            dth = np.arctan2(np.sin(orientation - self.last_pose[2]), np.cos(orientation - self.last_pose[2]))
+            self.odometry_data = np.array([local_delta[0,0] + self.LASER_OFFSET * (np.cos(dth) - 1.0),
+                                           local_delta[0,1] + self.LASER_OFFSET * np.sin(dth), dth])
             self.last_pose = pose
             self.last_stamp = msg.header.stamp
             self.odom_initialized = True
@@ -397,6 +429,7 @@ class ParticleFiler(Node):
             self.particles[:,2] = self.inferred_pose[2] + np.random.normal(loc=0.0,scale=0.4,size=self.MAX_PARTICLES)
             self.state_lock.release()
     
+    # clicked_pose 함수 (수정: 이석규)
     def clicked_pose(self, msg):
         '''
         Receive pose messages from RViz and initialize the particle distribution in response.
@@ -405,6 +438,7 @@ class ParticleFiler(Node):
             self.initialize_global()
         elif isinstance(msg, PoseWithCovarianceStamped):
             self.initialize_particles_pose(msg.pose.pose)
+            self.reposed = (time.time() + 0.3, msg.pose.pose)  # (수정: 이석규) see odomCB
 
     def initialize_particles_pose(self, pose):
         '''
@@ -439,6 +473,7 @@ class ParticleFiler(Node):
         self.weights[:] = 1.0 / self.MAX_PARTICLES
         self.state_lock.release()
 
+    # precompute_sensor_model 함수 (수정: 이석규)
     def precompute_sensor_model(self):
         '''
         Generate and store a table which represents the sensor model. For each discrete computed
@@ -488,6 +523,14 @@ class ParticleFiler(Node):
             # normalize
             self.sensor_model_table[:,int(d)] /= norm
 
+        # Scale every entry by the same constant so a beam that matches the map scores about 1.
+        # eval_sensor_model multiplies ~120 beam probabilities; unscaled, even the true pose scores
+        # about e^-360 and a cloud 0.3 m off underflows to zero for every particle, after which the
+        # weights are reset to uniform and the filter drifts on odometry alone. A common factor
+        # cancels in the normalisation, so only the numeric range changes.
+        diag = np.diag(self.sensor_model_table)[1:-1]
+        self.sensor_model_table /= float(np.median(diag))
+
         # upload the sensor model to RangeLib for ultra fast resolution
         if self.RANGELIB_VAR > 0:
             self.range_method.set_sensor_model(self.sensor_model_table)
@@ -519,6 +562,7 @@ class ParticleFiler(Node):
         proposal_dist[:,1] += np.random.normal(loc=0.0,scale=self.MOTION_DISPERSION_Y,size=self.MAX_PARTICLES)
         proposal_dist[:,2] += np.random.normal(loc=0.0,scale=self.MOTION_DISPERSION_THETA,size=self.MAX_PARTICLES)
 
+    # sensor_model 함수 (수정: 이석규)
     def sensor_model(self, proposal_dist, obs, weights):
         '''
         This function computes a probablistic weight for each particle in the proposal distribution.
@@ -571,7 +615,7 @@ class ParticleFiler(Node):
             self.range_method.calc_range_repeat_angles(self.queries, self.downsampled_angles, self.ranges)
             if self.SHOW_FINE_TIMING:
                 t_range = time.time()
-            # evaluate the sensor model on the GPU
+            # evaluate the sensor model (table is pre-scaled, see precompute_sensor_model)
             self.range_method.eval_sensor_model(obs, self.ranges, self.weights, num_rays, self.MAX_PARTICLES)
             if self.SHOW_FINE_TIMING:
                 t_eval = time.time()
@@ -695,6 +739,7 @@ class ParticleFiler(Node):
         # returns the expected value of the pose given the particle distribution
         return np.dot(self.particles.transpose(), self.weights)
 
+    # update 함수 (수정: 이석규)
     def update(self):
         '''
         Apply the MCL function to update particle filter state. 
@@ -711,6 +756,7 @@ class ParticleFiler(Node):
 
                 t1 = time.time()
                 observation = np.copy(self.downsampled_ranges).astype(np.float32)
+                obs_stamp = self.scan_stamp
                 action = np.copy(self.odometry_data)
                 self.odometry_data = np.zeros(3)
 
@@ -722,6 +768,9 @@ class ParticleFiler(Node):
                 # laser to base_link
                 self.inferred_pose[0] = self.inferred_pose[0] - 0.27 * np.cos(self.inferred_pose[2])
                 self.inferred_pose[1] = self.inferred_pose[1] - 0.27 * np.sin(self.inferred_pose[2])
+                # the estimate is fitted to this scan: stamp it with the scan time, not the publish time,
+                # so consumers can propagate it to the present (one update takes tens of milliseconds)
+                self.pose_stamp = obs_stamp
                 self.state_lock.release()
                 t2 = time.time()
 
