@@ -17,7 +17,6 @@ SIM = '/home/misys/forza_ws/race_stack/install/stack_master/share/stack_master/c
 
 
 # main 함수는 이석규 담당
-# main 함수는 이석규 담당
 def main():
     if len(sys.argv) == 4:
         x, y, heading = map(float, sys.argv[1:4])

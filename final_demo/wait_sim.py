@@ -14,7 +14,6 @@ from sensor_msgs.msg import LaserScan
 
 
 # main 함수는 이석규 담당
-# main 함수는 이석규 담당
 def main():
     rclpy.init()
     node = rclpy.create_node('wait_sim')
