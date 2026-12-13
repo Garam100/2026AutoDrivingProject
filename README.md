@@ -120,6 +120,7 @@ docker exec team14_demo bash /home/misys/final_demo/stop.sh
 
 ## [내부 조사가 요구되는 파일들]
 
+> 커밋 기록 `/home/misys/git_commit_history.txt`는 최종 코드에 포함되지 않은 브랜치까지 팀 저장소의 모든 브랜치를 담도록 `git log --stat --remotes=origin`으로 추출했습니다.
 
 ### 김태우 (20233083, Kimwoo666)
 

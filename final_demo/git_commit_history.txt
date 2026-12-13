@@ -1,3 +1,45 @@
+commit e3f82f56e7a15b15b636e1bd1c58990bbe2de167
+Author: Garam100 <backgaram123@gmail.comm>
+Date:   Sun Dec 13 22:07:45 2026 +0900
+
+    docs: 최종 발표 자료 추가
+
+ docs/team14_final_presentation.pdf | 164604 ++++++++++++++++++++++++++++++++++
+ 1 file changed, 164604 insertions(+)
+
+commit b5938fff949e2199437fa5a0c5ad0c69216e007a
+Author: Garam100 <backgaram123@gmail.comm>
+Date:   Sun Dec 13 22:03:44 2026 +0900
+
+    docs: 최종 제출용 README 작성
+
+ README.md | 220 ++++++++++++++++++++++++++++++++++++++++++++------------------
+ 1 file changed, 158 insertions(+), 62 deletions(-)
+
+commit 170b77c4474b2af0a141535ae8420bf340800634
+Merge: 3334bf4 38c30a7
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 22:38:14 2026 +0900
+
+    Merge pull request #3 from Garam100/docs/lsk-commit-history
+    
+    docs: git_commit_history.txt 추가 (이석규)
+
+commit 38c30a7e1485da78cfcd6f7823fc9df81f42a36a
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sat Dec 12 22:37:46 2026 +0900
+
+    docs: git_commit_history.txt 추가 (이석규)
+    
+    최종 평가 제출물. 공지대로 main(3334bf4)에서 `git log --stat`으로 뽑은
+    커밋 50개 기록이다. 이 파일을 넣는 커밋과 그 병합 커밋은 들어 있지 않으므로,
+    제출 이미지에 넣을 때는 최종 main에서 다시 뽑는다.
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+ final_demo/git_commit_history.txt | 2658 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 2658 insertions(+)
+
 commit 3334bf45f3a315e48dff9e3e073bb7fd0ec68b51
 Merge: 6ec2aed 5ecf20e
 Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
@@ -319,6 +361,18 @@ Date:   Sun Nov 29 10:17:16 2026 +0900
  particle_filter/particle_filter/particle_filter.py | 26 +++++++++++++++++++---
  2 files changed, 28 insertions(+), 8 deletions(-)
 
+commit 266cd0c870951cc2c84232a3da77817a74f2bceb
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Thu Dec 10 00:22:34 2026 +0900
+
+    fix(perception): Berlin 보조 장애물 검출에 PF 자세 사용
+
+ berlin_racing/README.md        |  8 ++++----
+ berlin_racing/launch_config.py | 18 ++++++++++++++++++
+ berlin_racing/perception.py    | 13 ++++++++++---
+ berlin_racing/topics.py        |  2 ++
+ 4 files changed, 34 insertions(+), 7 deletions(-)
+
 commit 6ec2aed9fa8fc59ded6359ad79c9507db8b95a9f
 Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Wed Dec 9 08:15:12 2026 +0900
@@ -575,6 +629,40 @@ Date:   Fri Dec 4 14:10:21 2026 +0900
  berlin_racing/planner.py    |  36 +++++++++-------
  3 files changed, 30 insertions(+), 110 deletions(-)
 
+commit b5b992c798e26be294020849e4cb097b82ba8a46
+Author: Garam100 <backgaram123@gmail.comm>
+Date:   Thu Dec 3 19:51:29 2026 +0900
+
+    docs: 전후방 속도 프로파일 공통 9조건 결과와 미채택 시도 기록
+
+ docs/bgr_speed_profile_results.md | 80 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 80 insertions(+)
+
+commit 5a56867340327712ed93ae71ebdaa47fe4b6d103
+Author: Garam100 <backgaram123@gmail.comm>
+Date:   Thu Dec 3 19:50:31 2026 +0900
+
+    feat(controller): 마지막 속도 제한을 전후방 속도 프로파일로 교체
+    
+    main의 마지막 속도 제한(코너 진입 v^2 = 0.58μg/κ + 6d, 가속 slew 3 m/s^2)을
+    로컬 경로 위 전후방 속도 프로파일(speed_profile)로 바꾼다.
+    TUM trajectory_planning_helpers의 속도 계산 방식과 같다.
+    - 곡률 제한: 0.58μg (main과 같음)
+    - 뒤로 훑기: 마찰원 안에서 제동 3 m/s^2 (main과 같음)
+    - 앞으로 훑기: 현재 속도에서 시뮬레이터 모터 한계(a_max, v_switch 이상에서 감소)로 가속
+    - 명령: 0.25 s 동안 갈 수 있는 거리 앞의 프로파일 값
+      (v*T + a_max*T^2/2, 정지 상태에서도 출발 명령이 나오도록)
+    
+    기존 slew 때문에 명령이 현재 속도보다 0.3~0.6 m/s만 높아 실제 가속이
+    2 m/s^2 수준이었고, 제어기 명령이 플래너 목표 속도의 55~60%에 그쳤다.
+    
+    공통 9조건(main caa94e3와 같은 날 연속 측정): 10랩 완주 9/9(main 7/9),
+    총 90랩(main 82), 최고 랩 평균 12.07 s(main 12.39), 평균 랩 12.73 s(main 13.17),
+    충돌 0회. 자세한 결과는 docs/bgr_speed_profile_results.md.
+
+ berlin_racing/controller.py | 57 +++++++++++++++++++++++++++++++++++++++------
+ 1 file changed, 50 insertions(+), 7 deletions(-)
+
 commit 7e197f4507430250e577f7f904f6512827a2fad3
 Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Thu Dec 3 10:38:18 2026 +0900
@@ -727,6 +815,30 @@ Date:   Wed Dec 2 11:28:23 2026 +0900
  berlin_racing/controller.py | 43 +++++++++++++++++++++++++++++++++----------
  1 file changed, 33 insertions(+), 10 deletions(-)
 
+commit 376345758851e6c02af92957a180764e28dcf865
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Wed Dec 2 00:53:17 2026 +0900
+
+    docs: 상태 피드백 조향 Berlin 시험 결과 추가
+
+ berlin_racing/README.md       |  2 +-
+ docs/berlin_racing_results.md | 19 +++++++++++++++++++
+ 2 files changed, 20 insertions(+), 1 deletion(-)
+
+commit aebf16b0f541350e873846f77df907dc758598fa
+Author: Kimwoo666 <tw8588@naver.com>
+Date:   Wed Dec 2 00:53:17 2026 +0900
+
+    feat(controller): Berlin 상태 피드백 조향 적용
+
+ berlin_racing/controller.py | 263 ++++++++++++++++++++++++--------------------
+ berlin_racing/entry.py      |  23 +++-
+ berlin_racing/motion.py     |  37 ++++++-
+ berlin_racing/obstacles.py  |   7 +-
+ berlin_racing/perception.py | 154 +++++++++++++-------------
+ berlin_racing/planner.py    | 158 +++++++++++++++++++++++---
+ 6 files changed, 429 insertions(+), 213 deletions(-)
+
 commit caa94e3ef1cb81a7685a322958d1c9166b6c3e11
 Author: Kimwoo666 <tw8588@naver.com>
 Date:   Sun Nov 29 16:15:47 2026 +0900
@@ -763,6 +875,44 @@ Date:   Sun Nov 29 16:02:08 2026 +0900
  berlin_racing/controller.py | 37 +++++++++++++++++++++++++++++++------
  1 file changed, 31 insertions(+), 6 deletions(-)
 
+commit c03fe1cc9893b0dfc8c6ee8327aebb30c234654a
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 13:34:59 2026 +0900
+
+    docs: 함수 담당자 주석 추가 (이석규)
+    
+    팀 규칙 6절에 따라 이 브랜치에서 새로 만든 함수에는 "함수는 이석규 담당",
+    기존 함수의 로직을 고친 곳에는 "(수정: 이석규)"를 붙였다. 주석만 추가했고 로직은 바꾸지 않았다.
+    
+    - lattice_planner (노드, Hybrid A*, start_pose)
+    - perception (known_square_fitter, tracking), particle_filter
+    - spline_planner, state_machine, frenet_conversion 라이브러리
+    - controller_cpp pure pursuit, speed_scaler, frenet_odom_republisher
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ controller_cpp/src/controller_manager_cpp.cpp      |  2 ++
+ controller_cpp/src/pp.cpp                          |  7 ++++
+ particle_filter/particle_filter/particle_filter.py |  7 ++++
+ perception/perception/known_square_fitter.py       | 11 ++++++
+ perception/perception/tracking.py                  |  4 +++
+ .../lattice_planner/lattice_planner/hafast.py      |  3 ++
+ .../lattice_planner/lattice_planner_node.py        | 40 ++++++++++++++++++++++
+ .../lattice_planner/lattice_planner/start_pose.py  |  1 +
+ .../spline_planner/spline_planner.py               | 39 +++++++++++++++++++++
+ state_machine/state_machine/state_machine.py       | 16 +++++++++
+ state_machine/state_machine/transitions.py         |  3 ++
+ .../frenet_conversion/corridor_topology.py         |  5 +++
+ .../frenet_conversion/fitted_shapes.py             | 21 ++++++++++++
+ .../frenet_conversion/frenet_converter.py          |  5 +++
+ .../frenet_conversion/lateral_band.py              |  1 +
+ .../frenet_conversion/shape_rays.py                |  5 +++
+ .../frenet_conversion/square_fit.py                |  6 ++++
+ .../frenet_conversion/vehicle_footprint.py         |  9 +++++
+ .../frenet_odom_republisher_node.py                |  2 ++
+ .../speed_scaler/speed_scaler/speed_scaler.py      |  1 +
+ 20 files changed, 188 insertions(+)
+
 commit b7c429c5b79a632f266b3cf870de804a1c518b6d
 Author: Kimwoo666 <tw8588@naver.com>
 Date:   Sun Nov 29 13:25:48 2026 +0900
@@ -783,6 +933,626 @@ Date:   Sun Nov 29 13:25:48 2026 +0900
  berlin_racing/motion.py     |   4 +-
  berlin_racing/planner.py    | 163 ++++++++++++++++++++++++++++++++++++++++++--
  4 files changed, 177 insertions(+), 15 deletions(-)
+
+commit 955337dbc597f9043f205d4ff11c0cf0c866f958
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 13:13:16 2026 +0900
+
+    feat(planner): lattice planner 노드를 v104로 교체, 기본 speed_scale 0.95
+    
+    - 곡률을 경로 호 길이로 계산하도록 수정(v99)
+    - 좁은 틈 속도 제한 추가(v104)
+    - 기본 속도 배율 0.9 -> 0.95 (A/B 실험과 같은 값)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ docs/lsk/README_draft.md                           |  2 +-
+ .../lattice_planner/lattice_planner_node.py        | 25 +++++++++++++++++-----
+ 2 files changed, 21 insertions(+), 6 deletions(-)
+
+commit e616465a3a5c964bd72ccbd09da32de685af0571
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:21 2026 +0900
+
+    chore(tools): lattice planner 후보 버전과 A/B 실험 스크립트 추가
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ tools/lsk_lattice_experiments/ab8_setup.txt        |    1 +
+ tools/lsk_lattice_experiments/abrun1.sh            |    7 +
+ tools/lsk_lattice_experiments/abrun10.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun11.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun12.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun13.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun14.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun15.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun16.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun17.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun18.sh           |    7 +
+ tools/lsk_lattice_experiments/abrun2.sh            |    7 +
+ tools/lsk_lattice_experiments/abrun3.sh            |    7 +
+ tools/lsk_lattice_experiments/abrun4.sh            |    7 +
+ tools/lsk_lattice_experiments/abrun5.sh            |    7 +
+ tools/lsk_lattice_experiments/abrun6.sh            |    7 +
+ tools/lsk_lattice_experiments/abrun7.sh            |    7 +
+ tools/lsk_lattice_experiments/abrun8.sh            |   15 +
+ tools/lsk_lattice_experiments/abrun9.sh            |    7 +
+ tools/lsk_lattice_experiments/bench.py             |   20 +
+ tools/lsk_lattice_experiments/brakeev.py           |   19 +
+ tools/lsk_lattice_experiments/chain18.sh           |    4 +
+ tools/lsk_lattice_experiments/col.sh               |   10 +
+ tools/lsk_lattice_experiments/cols.sh              |    7 +
+ tools/lsk_lattice_experiments/crashwin.py          |   15 +
+ tools/lsk_lattice_experiments/dbg.sh               |    7 +
+ tools/lsk_lattice_experiments/dbg_mppi.py          |   15 +
+ tools/lsk_lattice_experiments/eq_plan.py           |   36 +
+ tools/lsk_lattice_experiments/eq_square.py         |   40 +
+ tools/lsk_lattice_experiments/escstat.py           |   31 +
+ tools/lsk_lattice_experiments/ev.sh                |   16 +
+ tools/lsk_lattice_experiments/ev2.sh               |    6 +
+ tools/lsk_lattice_experiments/fastlap.py           |   36 +
+ tools/lsk_lattice_experiments/feas.py              |  131 +++
+ tools/lsk_lattice_experiments/feas.sh              |    3 +
+ tools/lsk_lattice_experiments/feas1.png            |  Bin 0 -> 52930 bytes
+ tools/lsk_lattice_experiments/feas2.png            |  Bin 0 -> 37306 bytes
+ tools/lsk_lattice_experiments/findpf.sh            |   11 +
+ tools/lsk_lattice_experiments/fl.sh                |    2 +
+ tools/lsk_lattice_experiments/gaps.py              |   13 +
+ tools/lsk_lattice_experiments/hadbg.png            |  Bin 0 -> 74617 bytes
+ tools/lsk_lattice_experiments/hadbg.py             |    8 +
+ tools/lsk_lattice_experiments/hadbg2.py            |    7 +
+ tools/lsk_lattice_experiments/hadbg3.py            |   13 +
+ tools/lsk_lattice_experiments/hafast.py            |  103 ++
+ tools/lsk_lattice_experiments/hafast_v1.py         |   78 ++
+ tools/lsk_lattice_experiments/hafast_v2.bak.py     |  102 ++
+ tools/lsk_lattice_experiments/hz.sh                |   10 +
+ tools/lsk_lattice_experiments/initpose.py          |   16 +
+ tools/lsk_lattice_experiments/jitter.py            |   35 +
+ tools/lsk_lattice_experiments/jumps.py             |   23 +
+ tools/lsk_lattice_experiments/kapcheck.py          |   27 +
+ tools/lsk_lattice_experiments/kapcheck2.py         |   21 +
+ tools/lsk_lattice_experiments/kapcmp.py            |   15 +
+ tools/lsk_lattice_experiments/lapcells.py          |   26 +
+ tools/lsk_lattice_experiments/lapcol.py            |   19 +
+ tools/lsk_lattice_experiments/laps.py              |    9 +
+ tools/lsk_lattice_experiments/lattice_fin0.py      |  959 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_final.py     |  938 +++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_pp.py        |  992 ++++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v56.bak.py  |  862 ++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v60.bak.py  |  861 ++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v61.bak.py  |  873 ++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v62.bak.py  |  883 ++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v63.bak.py  |  883 ++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v64.bak.py  |  901 +++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v65.bak.py  |  907 +++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v66.bak.py  |  913 +++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v67.bak.py  |  920 +++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v68.bak.py  |  930 +++++++++++++++++
+ .../lsk_lattice_experiments/lattice_pp_v74.bak.py  |  972 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v100.py      |  976 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v101.py      |  982 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v102.py      |  972 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v103.py      |  974 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v104.py      |  974 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v105.py      |  967 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v106.py      |  973 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v107.py      |  973 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v108.py      |  967 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v109.py      |  981 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v110.py      |  981 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v111.py      |  981 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v69.py       |  950 +++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v70.py       |  955 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v71.py       |  965 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v71i.bak.py  |  977 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v72.py       |  997 ++++++++++++++++++
+ .../lattice_v72_full.bak.py                        |  997 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v73.py       |  967 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v74.py       |  972 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v75.py       |  976 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v76.py       | 1010 +++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v77.py       |  977 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v78.py       |  977 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v79.py       |  984 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v80.py       |  984 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v81.py       |  981 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v82.py       |  974 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v84.py       |  987 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v85.py       |  981 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v86.py       |  979 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v87.py       |  973 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v89.py       |  992 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v90.py       |  997 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v91.py       | 1006 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v92.py       |  999 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v93.py       | 1017 +++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v94.py       |  996 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v95.py       |  974 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v96.py       |  961 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v97.py       | 1063 ++++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v98.py       |  965 ++++++++++++++++++
+ tools/lsk_lattice_experiments/lattice_v99.py       |  966 ++++++++++++++++++
+ tools/lsk_lattice_experiments/limiters.py          |   36 +
+ tools/lsk_lattice_experiments/limstat.py           |   13 +
+ tools/lsk_lattice_experiments/localize_fixed.yaml  |   37 +
+ .../lsk_lattice_experiments/localize_orig.bak.yaml |   37 +
+ .../localize_p1000.bak.yaml                        |   37 +
+ tools/lsk_lattice_experiments/locerr.sh            |   11 +
+ tools/lsk_lattice_experiments/locstat.sh           |    9 +
+ tools/lsk_lattice_experiments/lossmap.py           |   34 +
+ tools/lsk_lattice_experiments/lq.sh                |   15 +
+ tools/lsk_lattice_experiments/lqx.sh               |   16 +
+ tools/lsk_lattice_experiments/memstat.py           |   12 +
+ tools/lsk_lattice_experiments/myrun.py             |  100 ++
+ tools/lsk_lattice_experiments/myrun_v1.bak.py      |   95 ++
+ tools/lsk_lattice_experiments/myrun_v2.bak.py      |  100 ++
+ tools/lsk_lattice_experiments/nopath.py            |   34 +
+ tools/lsk_lattice_experiments/npsnap.py            |   29 +
+ tools/lsk_lattice_experiments/odom_eval.py         |   57 ++
+ tools/lsk_lattice_experiments/odomana.py           |   31 +
+ tools/lsk_lattice_experiments/offs.py              |   17 +
+ tools/lsk_lattice_experiments/p_arckap.py          |   22 +
+ tools/lsk_lattice_experiments/p_box.py             |   72 ++
+ tools/lsk_lattice_experiments/p_brksteer.py        |   20 +
+ tools/lsk_lattice_experiments/p_cluster.py         |   75 ++
+ tools/lsk_lattice_experiments/p_combo.py           |   20 +
+ tools/lsk_lattice_experiments/p_cons.py            |   23 +
+ tools/lsk_lattice_experiments/p_crash.py           |   26 +
+ tools/lsk_lattice_experiments/p_dbgpose.py         |   15 +
+ tools/lsk_lattice_experiments/p_decelcap.py        |   19 +
+ tools/lsk_lattice_experiments/p_devcurv.py         |   26 +
+ tools/lsk_lattice_experiments/p_dump.py            |   16 +
+ tools/lsk_lattice_experiments/p_escape.py          |   35 +
+ tools/lsk_lattice_experiments/p_fallback.py        |   24 +
+ tools/lsk_lattice_experiments/p_fastcart.py        |   37 +
+ tools/lsk_lattice_experiments/p_fastmedian.py      |   27 +
+ tools/lsk_lattice_experiments/p_final.py           |  134 +++
+ tools/lsk_lattice_experiments/p_fric.py            |   28 +
+ tools/lsk_lattice_experiments/p_fricbrake.py       |   26 +
+ tools/lsk_lattice_experiments/p_gate.py            |   15 +
+ tools/lsk_lattice_experiments/p_ghost.py           |   57 ++
+ tools/lsk_lattice_experiments/p_gthist.py          |   31 +
+ tools/lsk_lattice_experiments/p_habudget.py        |   21 +
+ tools/lsk_lattice_experiments/p_hafast.py          |   71 ++
+ tools/lsk_lattice_experiments/p_haguard.py         |   50 +
+ tools/lsk_lattice_experiments/p_haguard2.py        |   29 +
+ tools/lsk_lattice_experiments/p_haguard3.py        |   33 +
+ tools/lsk_lattice_experiments/p_haguard4.py        |   17 +
+ tools/lsk_lattice_experiments/p_hastar.py          |  110 ++
+ tools/lsk_lattice_experiments/p_hasteer.py         |   12 +
+ tools/lsk_lattice_experiments/p_intick.py          |   41 +
+ tools/lsk_lattice_experiments/p_kapsmooth.py       |   25 +
+ tools/lsk_lattice_experiments/p_kapv.py            |   10 +
+ tools/lsk_lattice_experiments/p_kin.py             |   20 +
+ tools/lsk_lattice_experiments/p_kinbrake.py        |   24 +
+ tools/lsk_lattice_experiments/p_lagcap.py          |   23 +
+ tools/lsk_lattice_experiments/p_lapcap.py          |   43 +
+ tools/lsk_lattice_experiments/p_latency.py         |   55 +
+ tools/lsk_lattice_experiments/p_lim.py             |   50 +
+ tools/lsk_lattice_experiments/p_loc.py             |   68 ++
+ tools/lsk_lattice_experiments/p_loc2.py            |   39 +
+ tools/lsk_lattice_experiments/p_loc3.py            |   24 +
+ tools/lsk_lattice_experiments/p_longclus.py        |   31 +
+ tools/lsk_lattice_experiments/p_memclean.py        |   39 +
+ tools/lsk_lattice_experiments/p_mppi.py            |  139 +++
+ tools/lsk_lattice_experiments/p_mt.py              |   51 +
+ tools/lsk_lattice_experiments/p_overlap.py         |   13 +
+ tools/lsk_lattice_experiments/p_pf_laser.py        |   17 +
+ tools/lsk_lattice_experiments/p_pf_log.py          |   34 +
+ tools/lsk_lattice_experiments/p_pf_scale.py        |   37 +
+ tools/lsk_lattice_experiments/p_pf_stamp.py        |   27 +
+ tools/lsk_lattice_experiments/p_pferr.py           |   30 +
+ tools/lsk_lattice_experiments/p_reloc.py           |   63 ++
+ tools/lsk_lattice_experiments/p_rpp.py             |   13 +
+ tools/lsk_lattice_experiments/p_rviz.py            |   17 +
+ tools/lsk_lattice_experiments/p_s2.py              |   28 +
+ tools/lsk_lattice_experiments/p_scancb.py          |   50 +
+ tools/lsk_lattice_experiments/p_scanmatch.py       |   90 ++
+ tools/lsk_lattice_experiments/p_sdf.py             |   23 +
+ tools/lsk_lattice_experiments/p_smooth.py          |   43 +
+ tools/lsk_lattice_experiments/p_softbrake.py       |   19 +
+ tools/lsk_lattice_experiments/p_speedmargin.py     |   27 +
+ tools/lsk_lattice_experiments/p_stallcap.py        |   26 +
+ tools/lsk_lattice_experiments/p_stop.py            |   14 +
+ tools/lsk_lattice_experiments/p_sync.py            |   56 ++
+ tools/lsk_lattice_experiments/p_tf.py              |   43 +
+ tools/lsk_lattice_experiments/p_tf2.py             |   28 +
+ tools/lsk_lattice_experiments/p_tightprof.py       |   21 +
+ tools/lsk_lattice_experiments/p_trace.py           |   12 +
+ tools/lsk_lattice_experiments/p_vis.py             |   60 ++
+ tools/lsk_lattice_experiments/p_vmax.py            |   18 +
+ tools/lsk_lattice_experiments/p_wallclus.py        |   19 +
+ tools/lsk_lattice_experiments/p_wallfrac.py        |   19 +
+ tools/lsk_lattice_experiments/pair.sh              |    7 +
+ tools/lsk_lattice_experiments/pair10.sh            |    8 +
+ tools/lsk_lattice_experiments/pair11.sh            |    8 +
+ tools/lsk_lattice_experiments/pair2.sh             |    7 +
+ tools/lsk_lattice_experiments/pair3.sh             |    7 +
+ tools/lsk_lattice_experiments/pair4.sh             |    7 +
+ tools/lsk_lattice_experiments/pair5.sh             |    7 +
+ tools/lsk_lattice_experiments/pair6.sh             |    8 +
+ tools/lsk_lattice_experiments/pair7.sh             |    8 +
+ tools/lsk_lattice_experiments/pair8.sh             |    8 +
+ tools/lsk_lattice_experiments/pair9.sh             |    8 +
+ .../particle_filter_fixed.py                       |  799 +++++++++++++++
+ .../particle_filter_laser.bak.py                   |  786 +++++++++++++++
+ .../particle_filter_orig.bak.py                    |  779 ++++++++++++++
+ .../particle_filter_v3.bak.py                      |  794 +++++++++++++++
+ tools/lsk_lattice_experiments/passwin.py           |   10 +
+ tools/lsk_lattice_experiments/pf_eval.py           |   82 ++
+ tools/lsk_lattice_experiments/pfana.py             |   20 +
+ tools/lsk_lattice_experiments/pfe.sh               |    9 +
+ tools/lsk_lattice_experiments/pferr.py             |   15 +
+ tools/lsk_lattice_experiments/pfoff.sh             |    6 +
+ tools/lsk_lattice_experiments/pfoffline.py         |   88 ++
+ tools/lsk_lattice_experiments/pfsensor.py          |   50 +
+ tools/lsk_lattice_experiments/pfsweep.sh           |   11 +
+ tools/lsk_lattice_experiments/pfwarn.sh            |    6 +
+ tools/lsk_lattice_experiments/plotsnap.py          |   37 +
+ tools/lsk_lattice_experiments/probe.py             |   52 +
+ tools/lsk_lattice_experiments/probe.sh             |   12 +
+ tools/lsk_lattice_experiments/prof2.py             |   32 +
+ tools/lsk_lattice_experiments/prof_plan.py         |   26 +
+ tools/lsk_lattice_experiments/q1.txt               |    1 +
+ tools/lsk_lattice_experiments/q10.txt              |    1 +
+ tools/lsk_lattice_experiments/q100.txt             |    8 +
+ tools/lsk_lattice_experiments/q101.txt             |    8 +
+ tools/lsk_lattice_experiments/q102.txt             |    8 +
+ tools/lsk_lattice_experiments/q103.txt             |    8 +
+ tools/lsk_lattice_experiments/q104.txt             |    8 +
+ tools/lsk_lattice_experiments/q105.txt             |    8 +
+ tools/lsk_lattice_experiments/q106.txt             |    8 +
+ tools/lsk_lattice_experiments/q107.txt             |    8 +
+ tools/lsk_lattice_experiments/q108.txt             |    8 +
+ tools/lsk_lattice_experiments/q109.txt             |    8 +
+ tools/lsk_lattice_experiments/q11.txt              |    1 +
+ tools/lsk_lattice_experiments/q110.txt             |    8 +
+ tools/lsk_lattice_experiments/q111.txt             |    8 +
+ tools/lsk_lattice_experiments/q112.txt             |    8 +
+ tools/lsk_lattice_experiments/q113.txt             |    8 +
+ tools/lsk_lattice_experiments/q114.txt             |    8 +
+ tools/lsk_lattice_experiments/q115.txt             |    8 +
+ tools/lsk_lattice_experiments/q116.txt             |    8 +
+ tools/lsk_lattice_experiments/q117.txt             |    8 +
+ tools/lsk_lattice_experiments/q118.txt             |    8 +
+ tools/lsk_lattice_experiments/q119.txt             |    8 +
+ tools/lsk_lattice_experiments/q12.txt              |    1 +
+ tools/lsk_lattice_experiments/q120.txt             |    8 +
+ tools/lsk_lattice_experiments/q121.txt             |    8 +
+ tools/lsk_lattice_experiments/q122.txt             |    8 +
+ tools/lsk_lattice_experiments/q123.txt             |    8 +
+ tools/lsk_lattice_experiments/q124.txt             |    8 +
+ tools/lsk_lattice_experiments/q125.txt             |    8 +
+ tools/lsk_lattice_experiments/q126.txt             |    8 +
+ tools/lsk_lattice_experiments/q127.txt             |    8 +
+ tools/lsk_lattice_experiments/q128.txt             |    8 +
+ tools/lsk_lattice_experiments/q129.txt             |    8 +
+ tools/lsk_lattice_experiments/q13.txt              |    1 +
+ tools/lsk_lattice_experiments/q130.txt             |    8 +
+ tools/lsk_lattice_experiments/q131.txt             |    8 +
+ tools/lsk_lattice_experiments/q132.txt             |    8 +
+ tools/lsk_lattice_experiments/q133.txt             |    8 +
+ tools/lsk_lattice_experiments/q134.txt             |    8 +
+ tools/lsk_lattice_experiments/q14.txt              |    1 +
+ tools/lsk_lattice_experiments/q15.txt              |    1 +
+ tools/lsk_lattice_experiments/q16.txt              |    1 +
+ tools/lsk_lattice_experiments/q17.txt              |    1 +
+ tools/lsk_lattice_experiments/q18.txt              |    1 +
+ tools/lsk_lattice_experiments/q19.txt              |    1 +
+ tools/lsk_lattice_experiments/q2.txt               |    1 +
+ tools/lsk_lattice_experiments/q20.txt              |    1 +
+ tools/lsk_lattice_experiments/q21.txt              |    1 +
+ tools/lsk_lattice_experiments/q22.txt              |    1 +
+ tools/lsk_lattice_experiments/q23.txt              |    1 +
+ tools/lsk_lattice_experiments/q24.txt              |    1 +
+ tools/lsk_lattice_experiments/q25.txt              |    1 +
+ tools/lsk_lattice_experiments/q26.txt              |    3 +
+ tools/lsk_lattice_experiments/q27.txt              |    3 +
+ tools/lsk_lattice_experiments/q28.txt              |    3 +
+ tools/lsk_lattice_experiments/q29.txt              |    2 +
+ tools/lsk_lattice_experiments/q3.txt               |    1 +
+ tools/lsk_lattice_experiments/q30.txt              |    3 +
+ tools/lsk_lattice_experiments/q31.txt              |    3 +
+ tools/lsk_lattice_experiments/q32.txt              |    3 +
+ tools/lsk_lattice_experiments/q33.txt              |    3 +
+ tools/lsk_lattice_experiments/q34.txt              |    3 +
+ tools/lsk_lattice_experiments/q35.txt              |    3 +
+ tools/lsk_lattice_experiments/q36.txt              |    3 +
+ tools/lsk_lattice_experiments/q37.txt              |    3 +
+ tools/lsk_lattice_experiments/q38.txt              |    3 +
+ tools/lsk_lattice_experiments/q39.txt              |    3 +
+ tools/lsk_lattice_experiments/q4.txt               |    1 +
+ tools/lsk_lattice_experiments/q40.txt              |    3 +
+ tools/lsk_lattice_experiments/q41.txt              |    3 +
+ tools/lsk_lattice_experiments/q42.txt              |    1 +
+ tools/lsk_lattice_experiments/q43.txt              |    1 +
+ tools/lsk_lattice_experiments/q44.txt              |    1 +
+ tools/lsk_lattice_experiments/q45.txt              |    1 +
+ tools/lsk_lattice_experiments/q46.txt              |    1 +
+ tools/lsk_lattice_experiments/q47.txt              |    1 +
+ tools/lsk_lattice_experiments/q48.txt              |    2 +
+ tools/lsk_lattice_experiments/q49.txt              |    2 +
+ tools/lsk_lattice_experiments/q5.txt               |    1 +
+ tools/lsk_lattice_experiments/q50.txt              |    2 +
+ tools/lsk_lattice_experiments/q51.txt              |    3 +
+ tools/lsk_lattice_experiments/q52.txt              |    3 +
+ tools/lsk_lattice_experiments/q53.txt              |    3 +
+ tools/lsk_lattice_experiments/q54.txt              |    3 +
+ tools/lsk_lattice_experiments/q55.txt              |    1 +
+ tools/lsk_lattice_experiments/q56.txt              |    3 +
+ tools/lsk_lattice_experiments/q57.txt              |    3 +
+ tools/lsk_lattice_experiments/q58.txt              |    3 +
+ tools/lsk_lattice_experiments/q59.txt              |    3 +
+ tools/lsk_lattice_experiments/q6.txt               |    1 +
+ tools/lsk_lattice_experiments/q60.txt              |    3 +
+ tools/lsk_lattice_experiments/q61.txt              |    3 +
+ tools/lsk_lattice_experiments/q62.txt              |    3 +
+ tools/lsk_lattice_experiments/q63.txt              |    2 +
+ tools/lsk_lattice_experiments/q64.txt              |    3 +
+ tools/lsk_lattice_experiments/q65.txt              |    3 +
+ tools/lsk_lattice_experiments/q66.txt              |    3 +
+ tools/lsk_lattice_experiments/q67.txt              |    1 +
+ tools/lsk_lattice_experiments/q68.txt              |    1 +
+ tools/lsk_lattice_experiments/q69.txt              |    1 +
+ tools/lsk_lattice_experiments/q7.txt               |    1 +
+ tools/lsk_lattice_experiments/q70.txt              |    1 +
+ tools/lsk_lattice_experiments/q71.txt              |    1 +
+ tools/lsk_lattice_experiments/q72.txt              |    1 +
+ tools/lsk_lattice_experiments/q73.txt              |    1 +
+ tools/lsk_lattice_experiments/q74.txt              |    1 +
+ tools/lsk_lattice_experiments/q75.txt              |    1 +
+ tools/lsk_lattice_experiments/q76.txt              |    3 +
+ tools/lsk_lattice_experiments/q77.txt              |    3 +
+ tools/lsk_lattice_experiments/q78.txt              |    3 +
+ tools/lsk_lattice_experiments/q79.txt              |    3 +
+ tools/lsk_lattice_experiments/q8.txt               |    1 +
+ tools/lsk_lattice_experiments/q80.txt              |    6 +
+ tools/lsk_lattice_experiments/q81.txt              |    3 +
+ tools/lsk_lattice_experiments/q82.txt              |    3 +
+ tools/lsk_lattice_experiments/q83.txt              |    5 +
+ tools/lsk_lattice_experiments/q84.txt              |    5 +
+ tools/lsk_lattice_experiments/q85.txt              |    8 +
+ tools/lsk_lattice_experiments/q85b.txt             |    8 +
+ tools/lsk_lattice_experiments/q86.txt              |    8 +
+ tools/lsk_lattice_experiments/q87.txt              |    8 +
+ tools/lsk_lattice_experiments/q88.txt              |    8 +
+ tools/lsk_lattice_experiments/q89.txt              |    8 +
+ tools/lsk_lattice_experiments/q9.txt               |    1 +
+ tools/lsk_lattice_experiments/q90.txt              |    1 +
+ tools/lsk_lattice_experiments/q91.txt              |    8 +
+ tools/lsk_lattice_experiments/q92.txt              |    8 +
+ tools/lsk_lattice_experiments/q93.txt              |    8 +
+ tools/lsk_lattice_experiments/q94.txt              |    8 +
+ tools/lsk_lattice_experiments/q95.txt              |    8 +
+ tools/lsk_lattice_experiments/q96.txt              |    8 +
+ tools/lsk_lattice_experiments/q97.txt              |    8 +
+ tools/lsk_lattice_experiments/q98.txt              |    8 +
+ tools/lsk_lattice_experiments/q99.txt              |    8 +
+ tools/lsk_lattice_experiments/qab1.txt             |   32 +
+ tools/lsk_lattice_experiments/qab10.txt            |   64 ++
+ tools/lsk_lattice_experiments/qab11.txt            |   48 +
+ tools/lsk_lattice_experiments/qab12.txt            |   48 +
+ tools/lsk_lattice_experiments/qab13.txt            |   64 ++
+ tools/lsk_lattice_experiments/qab14.txt            |   64 ++
+ tools/lsk_lattice_experiments/qab15.txt            |   49 +
+ tools/lsk_lattice_experiments/qab16.txt            |   49 +
+ tools/lsk_lattice_experiments/qab17.txt            |   32 +
+ tools/lsk_lattice_experiments/qab18.txt            |   32 +
+ tools/lsk_lattice_experiments/qab2.txt             |   32 +
+ tools/lsk_lattice_experiments/qab3.txt             |   32 +
+ tools/lsk_lattice_experiments/qab4.txt             |   32 +
+ tools/lsk_lattice_experiments/qab5.txt             |   32 +
+ tools/lsk_lattice_experiments/qab6.txt             |   32 +
+ tools/lsk_lattice_experiments/qab7.txt             |   32 +
+ tools/lsk_lattice_experiments/qab8.txt             |   32 +
+ tools/lsk_lattice_experiments/qab9.txt             |   32 +
+ tools/lsk_lattice_experiments/qfin.txt             |    2 +
+ tools/lsk_lattice_experiments/qsmoke.txt           |    5 +
+ tools/lsk_lattice_experiments/resume15.sh          |   10 +
+ tools/lsk_lattice_experiments/ringclear.py         |   12 +
+ tools/lsk_lattice_experiments/ringplot.py          |   46 +
+ tools/lsk_lattice_experiments/ringplot.sh          |    3 +
+ tools/lsk_lattice_experiments/ringtail.py          |   10 +
+ tools/lsk_lattice_experiments/rlalat.py            |   12 +
+ tools/lsk_lattice_experiments/rlnear.py            |    5 +
+ tools/lsk_lattice_experiments/rviz_keep.bak.sh     |   10 +
+ tools/lsk_lattice_experiments/rviz_keep.sh         |   11 +
+ tools/lsk_lattice_experiments/rviz_light.rviz      |  459 +++++++++
+ tools/lsk_lattice_experiments/rviz_udp.xml         |   18 +
+ tools/lsk_lattice_experiments/scan_eval.py         |   72 ++
+ tools/lsk_lattice_experiments/scanana.py           |   63 ++
+ tools/lsk_lattice_experiments/slowspots.py         |   19 +
+ tools/lsk_lattice_experiments/snap.sh              |    8 +
+ tools/lsk_lattice_experiments/snap451.png          |  Bin 0 -> 16407 bytes
+ tools/lsk_lattice_experiments/snap_e1.png          |  Bin 0 -> 7473 bytes
+ tools/lsk_lattice_experiments/snap_hp.png          |  Bin 0 -> 8239 bytes
+ tools/lsk_lattice_experiments/snap_pf2.png         |  Bin 0 -> 2759 bytes
+ tools/lsk_lattice_experiments/snap_s1.png          |  Bin 0 -> 11011 bytes
+ tools/lsk_lattice_experiments/snap_s1b.png         |  Bin 0 -> 7629 bytes
+ tools/lsk_lattice_experiments/snap_st2.png         |  Bin 0 -> 7315 bytes
+ tools/lsk_lattice_experiments/snap_st3.png         |  Bin 0 -> 7536 bytes
+ tools/lsk_lattice_experiments/snap_stuck.png       |  Bin 0 -> 7079 bytes
+ tools/lsk_lattice_experiments/square_fit_fast.py   |  125 +++
+ tools/lsk_lattice_experiments/square_fit_orig.py   |  119 +++
+ tools/lsk_lattice_experiments/stall_all.sh         |    4 +
+ tools/lsk_lattice_experiments/stallpose.sh         |    6 +
+ tools/lsk_lattice_experiments/stallstat.py         |   21 +
+ tools/lsk_lattice_experiments/steerbite.py         |   12 +
+ tools/lsk_lattice_experiments/steerpre.py          |   18 +
+ tools/lsk_lattice_experiments/stopq.sh             |    3 +
+ tools/lsk_lattice_experiments/summ.sh              |    9 +
+ tools/lsk_lattice_experiments/tailtrace.sh         |    7 +
+ tools/lsk_lattice_experiments/test_mppi.py         |   42 +
+ tools/lsk_lattice_experiments/trace_tail.py        |   16 +
+ tools/lsk_lattice_experiments/tracewin.sh          |    5 +
+ tools/lsk_lattice_experiments/trackerr.py          |   15 +
+ tools/lsk_lattice_experiments/v56/lattice_pp.py    |  862 ++++++++++++++++
+ tools/lsk_lattice_experiments/waitclean.sh         |    7 +
+ tools/lsk_lattice_experiments/wallcheck.py         |   30 +
+ tools/lsk_lattice_experiments/wallcrash.py         |   16 +
+ 432 files changed, 66493 insertions(+)
+
+commit 54389e028d0d42a0159b31a4df3a9c7e92fc84d0
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:18 2026 +0900
+
+    docs(lsk): berlin 실험 기록, 알고리즘 계획, README 초안, 발표 목차 추가
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ docs/lsk/ALGO_PLAN_20261126.md |  81 +++++++
+ docs/lsk/PROGRESS_berlin.md    | 486 +++++++++++++++++++++++++++++++++++++++++
+ docs/lsk/README_draft.md       | 131 +++++++++++
+ docs/lsk/SLIDES_outline.md     |  30 +++
+ 4 files changed, 728 insertions(+)
+
+commit 42c92b90183478b67aef9e6f4f6ed457b6874722
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:18 2026 +0900
+
+    docs: 코드 구조, ROS 인터페이스, 안전 요구사항 문서 추가
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ docs/CODEBASE_MAP.md        | 220 ++++++++++++++++++++++++++++++++++++++
+ docs/ROS_INTERFACES.md      | 254 ++++++++++++++++++++++++++++++++++++++++++++
+ docs/SAFETY_REQUIREMENTS.md | 249 +++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 723 insertions(+)
+
+commit fbbe4bb36e384eb461d58b97d329f5c57474b43b
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:17 2026 +0900
+
+    feat(planner): Frenet lattice planner 패키지 추가 (Hybrid A* 복구 포함)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../lattice_planner/lattice_planner/__init__.py    |   0
+ .../lattice_planner/lattice_planner/hafast.py      | 103 +++
+ .../lattice_planner/lattice_planner_node.py        | 959 +++++++++++++++++++++
+ .../lattice_planner/lattice_planner/start_pose.py  |  27 +
+ .../lattice_planner/launch/final_demo_launch.xml   |  17 +
+ .../launch/lattice_planner_launch.xml              |  12 +
+ planner/local_planners/lattice_planner/package.xml |  24 +
+ .../lattice_planner/resource/lattice_planner       |   0
+ planner/local_planners/lattice_planner/setup.cfg   |   4 +
+ planner/local_planners/lattice_planner/setup.py    |  28 +
+ 10 files changed, 1174 insertions(+)
+
+commit 730f648b59f44304ae272b1ca787862abbbf71bd
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:17 2026 +0900
+
+    feat(utilities): speed scaler와 frenet odom republisher 수정
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../frenet_odom_republisher/frenet_odom_republisher_node.py    | 10 +++++++---
+ utilities/nodes/speed_scaler/README.md                         |  5 +++++
+ utilities/nodes/speed_scaler/speed_scaler/speed_scaler.py      |  7 ++++---
+ 3 files changed, 16 insertions(+), 6 deletions(-)
+
+commit cc4812b3a9be16976f902bb04e64d058b1b0ceab
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:16 2026 +0900
+
+    fix(localization): particle filter 레이저 프레임 odometry와 확률 underflow 수정, 파티클 600개
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ particle_filter/config/localize.yaml               | 10 ++++-----
+ particle_filter/particle_filter/particle_filter.py | 26 +++++++++++++++++++---
+ 2 files changed, 28 insertions(+), 8 deletions(-)
+
+commit 2a75502a17754ee3290c209cda341cc42bbb8a86
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:16 2026 +0900
+
+    feat(controller): pure pursuit 조향·속도 처리 수정
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ controller_cpp/README.md                      | 101 +++++++++++++++++
+ controller_cpp/include/pp.hpp                 |  13 +++
+ controller_cpp/src/controller_manager_cpp.cpp |  39 +++++++
+ controller_cpp/src/pp.cpp                     | 156 +++++++++++++++++++++++---
+ 4 files changed, 294 insertions(+), 15 deletions(-)
+
+commit 50393363f676c2ec778b38012a360f2ea6089726
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:15 2026 +0900
+
+    feat(planner): spline planner와 state machine 회피 경로 수정
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ planner/local_planners/spline_planner/README.md    |  231 ++-
+ planner/local_planners/spline_planner/package.xml  |    4 +
+ .../spline_planner/requirements-adp-sim.txt        |    2 +
+ .../spline_planner/spline_planner.py               | 1474 +++++++++++++++++---
+ state_machine/README.md                            |   13 +-
+ state_machine/package.xml                          |    1 +
+ state_machine/state_machine/state_machine.py       |  245 +++-
+ state_machine/state_machine/transitions.py         |   13 +-
+ 8 files changed, 1757 insertions(+), 226 deletions(-)
+
+commit e3da87f327ef2fa0857180e703c54e0e864db6a5
+Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
+Date:   Sun Nov 29 10:17:15 2026 +0900
+
+    feat(perception): 장애물 L자 정사각형 맞춤과 차체 footprint 라이브러리 추가
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ perception/README.MD                               |  84 ++---
+ perception/package.xml                             |   9 +
+ perception/perception/known_square_fitter.py       | 209 ++++++++++++
+ perception/perception/tracking.py                  |  29 +-
+ perception/setup.py                                |   1 +
+ .../frenet_conversion/corridor_topology.py         |  32 ++
+ .../frenet_conversion/fitted_shapes.py             | 377 +++++++++++++++++++++
+ .../frenet_conversion/frenet_converter.py          |  44 ++-
+ .../frenet_conversion/lateral_band.py              |  47 +++
+ .../frenet_conversion/shape_rays.py                |  75 ++++
+ .../frenet_conversion/square_fit.py                | 125 +++++++
+ .../frenet_conversion/vehicle_footprint.py         | 187 ++++++++++
+ utilities/libraries/frenet_conversion/package.xml  |   3 +
+ 13 files changed, 1140 insertions(+), 82 deletions(-)
+
+commit d1a44e8d08fde861069b2922a8fa875777ddda5f
+Author: Garam100 <backgaram123@gmail.comm>
+Date:   Sun Nov 29 00:13:58 2026 +0900
+
+    feat(planner):MPC planner 추가
+
+ el_controller/CMakeLists.txt                       |  54 ++
+ el_controller/include/ftg.hpp                      |  76 +++
+ el_controller/include/lookup_steer_angle.hpp       |  38 ++
+ el_controller/include/map.hpp                      | 130 ++++
+ el_controller/include/pp.hpp                       | 128 ++++
+ el_controller/launch/el_controller_launch.xml      |  15 +
+ el_controller/package.xml                          |  28 +
+ el_controller/src/el_controller_manager.cpp        | 748 +++++++++++++++++++++
+ el_controller/src/ftg.cpp                          | 320 +++++++++
+ el_controller/src/lookup_steer_angle.cpp           | 145 ++++
+ el_controller/src/map.cpp                          | 316 +++++++++
+ el_controller/src/pp.cpp                           | 294 ++++++++
+ .../config/el_planner_params.yaml                  |  40 ++
+ .../el_unified_planner/__init__.py                 |   0
+ .../el_unified_planner/corridor.py                 | 172 +++++
+ .../el_unified_planner/el_unified_planner_node.py  | 228 +++++++
+ .../el_unified_planner/el_unified_planner/mpc.py   | 175 +++++
+ .../el_unified_planner/obstacle_memory.py          |  46 ++
+ .../el_unified_planner/planner_core.py             | 158 +++++
+ .../el_unified_planner/el_unified_planner/track.py |  94 +++
+ el_planner/el_unified_planner/package.xml          |  22 +
+ .../el_unified_planner/resource/el_unified_planner |   0
+ .../el_unified_planner/scripts/offline_check.py    |  94 +++
+ el_planner/el_unified_planner/setup.cfg            |   4 +
+ el_planner/el_unified_planner/setup.py             |  29 +
+ el_results/DEPENDENCIES.md                         |  10 +
+ stack_master/launch/el_head_to_head_launch.xml     |  30 +
+ 27 files changed, 3394 insertions(+)
 
 commit 71de9e8100c5ce461dd08a69608097eb30cc716d
 Author: Kimwoo666 <tw8588@naver.com>
