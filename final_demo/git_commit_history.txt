@@ -34,8 +34,6 @@ Date:   Sat Dec 12 22:37:46 2026 +0900
     최종 평가 제출물. 공지대로 main(3334bf4)에서 `git log --stat`으로 뽑은
     커밋 50개 기록이다. 이 파일을 넣는 커밋과 그 병합 커밋은 들어 있지 않으므로,
     제출 이미지에 넣을 때는 최종 main에서 다시 뽑는다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  final_demo/git_commit_history.txt | 2658 +++++++++++++++++++++++++++++++++++++
  1 file changed, 2658 insertions(+)
@@ -64,8 +62,6 @@ Date:   Sat Dec 12 13:51:16 2026 +0900
     
     수정 전: 이미지의 새 컨테이너 첫 실행 0랩 3/3(장애물 1·3·5개, 계획 실패
     1832~2198회). 같은 코드를 설치 스크립트로 넣은 컨테이너는 10랩(대조 2건).
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  final_demo/tools/install_head.sh | 4 ++++
  1 file changed, 4 insertions(+)
@@ -79,8 +75,6 @@ Date:   Sat Dec 12 13:11:22 2026 +0900
     설치 스크립트가 chmod +x를 해서 설치 뒤 git status에 모드 변경으로 보이던 것을
     저장소에서 맞췄다. start_pose.py와 wait_sim.py에 두 번 들어간 담당자 주석을
     한 줄로 줄였다. 코드 변경 없음.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  final_demo/1_stack.sh    | 0
  final_demo/2_race.sh     | 0
@@ -99,8 +93,6 @@ Date:   Sat Dec 12 13:11:20 2026 +0900
     
     종료 목록에 없어서 실행마다 한 개씩 남았다(시험 컨테이너에서 1~2개 확인).
     수정 후 종료 뒤 남은 프로세스 0.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  final_demo/stop.sh | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
@@ -124,8 +116,6 @@ Date:   Sat Dec 12 13:11:20 2026 +0900
     재현 시험(lifecycle manager를 시작 직후 정지): 수정 전 준비 완료 0/1,
     수정 후 4/4, 복구 45초 뒤에도 active. 정상 시작 3회는 개입 없이 3/3.
     Ctrl+C: 준비 완료 뒤 5초 안에 종료. 시작 후 4초 안의 Ctrl+C는 무시될 수 있다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  final_demo/1_stack.sh | 23 ++++++++++++++++++++++-
  1 file changed, 22 insertions(+), 1 deletion(-)
@@ -141,8 +131,6 @@ Date:   Sat Dec 12 06:24:35 2026 +0900
     현재 코드 수치를 넣었다. 결과 문서 2.6절에 변경 표, GT를 뺀 영향, 변경 전후
     비교, 재배치 시험, 새 채점기 20조건 결과(실습실 PC·노트북), 남은 문제(헤어핀
     출구 정지 두 조건, 975/3 출발 직후 벽 접촉 1회)를 적었다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/README.md          | 34 ++++++++++++++++++++--
  docs/lsk_berlin_speed_results.md | 61 ++++++++++++++++++++++++++++++++++++++++
@@ -157,8 +145,6 @@ Date:   Sat Dec 12 06:24:21 2026 +0900
     이 브랜치에서 로직을 고친 함수의 머리 주석에 (수정: 이석규)를 붙였다.
     perception.py 세 함수(relay_detector_tf 연결)와 particle_filter.py 아홉 함수
     (11월 수정 일곱, 12-12 수정 둘). 주석만 바꿨고 코드는 같다(AST 비교로 확인).
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/perception.py                        | 6 +++---
  particle_filter/particle_filter/particle_filter.py | 9 +++++++++
@@ -188,8 +174,6 @@ Date:   Sat Dec 12 06:22:13 2026 +0900
     시험 주행, wait_sim.py)로 막았다. 리허설(12-12, 새 컨테이너, 설치 직후 첫 실행,
     10랩, 랩 중 충돌 0): 2075/3 최고 9.404, 2073/5 최고 10.27. 실습실 PC에서
     RViz를 켠 실행: 장애물 3개 최고 9.29, 5개 최고 9.86(각 10랩 세션, 충돌 0).
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  final_demo/1_stack.sh            | 28 ++++++++++++++
  final_demo/2_race.sh             |  8 ++++
@@ -212,8 +196,6 @@ Date:   Sat Dec 12 06:21:53 2026 +0900
     (sim.yaml 2c0cbd6f, scorer.py fa92ac58). 시작 자세가 레이스라인 s 0.5 m 지점으로
     바뀌고, 채점기가 주행 세션(충돌·수동 이동·10랩에서 종료, 180초 제한)을 센다.
     우리 쪽에서 고친 줄은 없다. 12-12의 검증 주행은 모두 이 파일로 돌았다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  stack_master/config/SIM/sim.yaml                   |  10 +-
  .../race_manager/config/race_manager_params.yaml   |   7 +
@@ -235,8 +217,6 @@ Date:   Sat Dec 12 06:20:06 2026 +0900
     
     재현 시험(map_server를 configure만 해 두고 4초 뒤 activate): 수정 전 실패,
     수정 후 통과(재요청 8회 뒤 초기화). 수정 뒤 평소 주행 3랩 정상(충돌 0).
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  particle_filter/particle_filter/particle_filter.py | 12 ++++++++----
  1 file changed, 8 insertions(+), 4 deletions(-)
@@ -259,8 +239,6 @@ Date:   Sat Dec 12 06:20:04 2026 +0900
     
     979/3에서 재배치 반복(노트북, 12-12): 위치 상실 4/7, 4/5 -> 0/7.
     재배치 0.35초 뒤 최대 오차 2.46 m / 177도 -> 0.06 m / 1도.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  particle_filter/particle_filter/particle_filter.py | 16 ++++++++++++++++
  1 file changed, 16 insertions(+)
@@ -295,8 +273,6 @@ Date:   Sat Dec 12 06:19:45 2026 +0900
     이 코드가 출발 직후 벽에 1회 닿았다(같은 조건 7회 중 1회, 변경 전 코드는 그
     조건에서 출발하지 못함). 출발 3.5 m 앞의 시케인에서 경로를 놓친 뒤 급제동
     중에 난 것으로, 이 커밋에서 고치지 않았다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/planner.py | 199 ++++++++++++++++++++++++++++++++++++++++++++---
  1 file changed, 188 insertions(+), 11 deletions(-)
@@ -316,8 +292,6 @@ Date:   Sat Dec 12 06:18:53 2026 +0900
     
     정지 seed 7개 1랩 통과 수(12-11, 충돌 0): 변경 전 1 -> 3.
     다음 커밋의 플래너 변경과 합치면 5(둘을 합친 10랩 검증은 그 커밋에 적었다).
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/perception.py | 20 ++++++++++++++++----
  1 file changed, 16 insertions(+), 4 deletions(-)
@@ -342,8 +316,6 @@ Date:   Sat Dec 12 06:18:52 2026 +0900
     이 변경(GT 없음)           19/20 완주, 최고 랩 9.225 / 9.722 / 9.808
     (장애물 1 / 3 / 5개). 완주 평균 9.935 / 10.573 / 11.003 ->
     9.854 / 10.673 / 10.741초. 차이는 실행 간 편차 0.2초 안이다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/perception.py | 23 +++++++++++++++++++++--
  berlin_racing/topics.py     |  1 +
@@ -354,8 +326,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:16 2026 +0900
 
     fix(localization): particle filter 레이저 프레임 odometry와 확률 underflow 수정, 파티클 600개
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  particle_filter/config/localize.yaml               | 10 ++++-----
  particle_filter/particle_filter/particle_filter.py | 26 +++++++++++++++++++---
@@ -382,8 +352,6 @@ Date:   Wed Dec 9 08:15:12 2026 +0900
     README에 rolled_state 설명과 현재 코드 수치(19/20 완주, 완주 19조건 평균
     10.39초, 최고 랩 8.94초)를 넣고, 결과 문서 2.5절에 변경 전후 표와 시케인
     seed 반복 비교, 12-09에 시험하고 채택하지 않은 플래너 후보를 적었다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/README.md          |  4 +++-
  docs/lsk_berlin_speed_results.md | 22 ++++++++++++++++++++++
@@ -411,8 +379,6 @@ Date:   Wed Dec 9 08:15:12 2026 +0900
     완주 19조건 평균 10.599 → 10.394초(장애물 1개 9.868 → 9.729, 3개
     10.584 → 10.409, 5개 11.157 → 10.883). 최고 랩 9.148 → 8.941초.
     2059/5 반복 3회 모두 10랩 완주.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 52 +++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 52 insertions(+)
@@ -426,8 +392,6 @@ Date:   Tue Dec 8 15:59:04 2026 +0900
     README에 실행 방식(노드별 프로세스)과 새 제한·관측기 설명을 넣고,
     결과 문서 2.4절에 단계별 20조건 결과(15/20 → 18/20 → 20/20)와 현재 코드의
     26회 검증 표, 남은 문제(헤어핀 출구 시케인 정지, 9초 미달)를 적었다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/README.md          |  9 ++++++-
  docs/lsk_berlin_speed_results.md | 58 ++++++++++++++++++++++++++++++++++++++++
@@ -448,8 +412,6 @@ Date:   Tue Dec 8 15:58:29 2026 +0900
     분리 0/6(3랩 선별). 검증(시뮬레이션, 각 10랩): seed 2051~2070 20조건 20/20 무충돌
     완주(평균 10.59초, 최고 랩 9.15초), 2059/5 추가 반복 3/3 완주.
     헤어핀 출구 시케인 seed(2072/3, 2080/5, 2083/5)는 이전 코드와 같이 충돌 없이 멈춘다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/entry.py | 31 +++++++++++++++++++++++++++++--
  1 file changed, 29 insertions(+), 2 deletions(-)
@@ -466,8 +428,6 @@ Date:   Tue Dec 8 15:58:29 2026 +0900
     warmup에 세 호출을 추가했다.
     
     빈 캐시 첫 실행: 출발 멈춤 11.1초 → 0초(워밍업 뒤 새 컴파일 없음, 2회 확인).
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 9 ++++++++-
  1 file changed, 8 insertions(+), 1 deletion(-)
@@ -486,8 +446,6 @@ Date:   Tue Dec 8 15:58:28 2026 +0900
     
     오프라인 폐루프 재현(경로 0.08 m 이동 + 벽 제한): 최대 회전 속도 4.70 → 1.42 rad/s,
     최대 헤딩 오차 0.54 → 0.12 rad.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 11 ++++++++---
  1 file changed, 8 insertions(+), 3 deletions(-)
@@ -507,8 +465,6 @@ Date:   Tue Dec 8 15:58:28 2026 +0900
     속도 오차 rms 0.58 → 0.08 m/s(장애물 0개 6랩). 최대 제동 틱 9.2% → 2.8%.
     seed 2051~2070 20조건 10랩: 18/20 → 20/20, 평균 10.59초, 최고 랩 9.22초.
     다만 2059/5 반복에서 15회 중 5회 실패(스핀)했고 뒤 세 커밋에서 고친다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 51 +++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 51 insertions(+)
@@ -528,8 +484,6 @@ Date:   Tue Dec 8 15:58:27 2026 +0900
     seed 2051~2070 20조건 10랩(시뮬레이션, 각 1회): 무충돌 완주 15/20 → 18/20,
     출발선 직후 벽 충돌 4건 → 0건. 새 충돌 2건(2064/1, 2070/5)은 감속 제한이 늦게 읽히는
     odometry 속도를 기준으로 걸린 탓이며 다음 커밋(속도 관측기)에서 해결한다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 41 +++++++++++++++++++++++++++++++++++++++--
  1 file changed, 39 insertions(+), 2 deletions(-)
@@ -547,8 +501,6 @@ Date:   Tue Dec 8 15:58:27 2026 +0900
     
     측정은 앞 커밋과 같다(두 변경을 함께 넣은 판으로 측정, 따로 재지 않았다).
     장애물이 있을 때도 당긴 판은 벽 충돌 2건으로 버렸다.
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/entry.py   |  1 +
  berlin_racing/planner.py | 43 +++++++++++++++++++++++++++++++++++++++++++
@@ -567,8 +519,6 @@ Date:   Tue Dec 8 15:58:26 2026 +0900
     측정(다음 커밋의 wall_pulled와 함께 넣은 판, 시뮬레이션): 같은 조건 최고 랩이
     이전보다 0.2~0.8초 짧다. 장애물 0개 랩 9.38~9.84초. seed 2051~2070 20조건 10랩은
     15/20(출발선 직후 벽 충돌 4건, 뒤 커밋의 감속 제한과 속도 관측기에서 해결).
-    
-    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 8 +++++---
  1 file changed, 5 insertions(+), 3 deletions(-)
@@ -578,8 +528,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Dec 6 10:09:19 2026 +0900
 
     docs: wall_pass_limit 설명과 20조건 시험 결과 추가 (이석규)
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/README.md          |  5 +++--
  docs/lsk_berlin_speed_results.md | 15 +++++++++++++++
@@ -594,8 +542,6 @@ Date:   Sun Dec 6 10:09:17 2026 +0900
     앞 6 m 경로가 벽에서 0.40 m 안쪽으로 지나면 그 지점에서 2.6 m/s가 되도록 3 m/s²로 감속한다.
     레이싱라인은 벽에서 0.44 m 이상이라 장애물 회피 경로에만 걸린다.
     berlin 20조건 x 10랩 시뮬레이션에서 충돌 0, 18/20 완주.
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 20 ++++++++++++++++++++
  1 file changed, 20 insertions(+)
@@ -605,8 +551,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Fri Dec 4 14:10:21 2026 +0900
 
     docs: 후진 제거 뒤 시험 결과와 README 갱신 (이석규)
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/README.md          |  7 ++++---
  docs/lsk_berlin_speed_results.md | 26 ++++++++++++++++++++++++--
@@ -621,8 +565,6 @@ Date:   Fri Dec 4 14:10:21 2026 +0900
     - reverse_recovery, routeless_escape, reverse_arc 삭제
     - 정지 출발은 차체 여유를 최대 1.5 cm까지 써서 앞으로만 (0.030 m 하한 유지)
     - box_clear에 앞 0.32 m 원 추가, forward_recovery는 충돌 박스 앞끝(0.435 m)으로 검사
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 101 +++-----------------------------------------
  berlin_racing/motion.py     |   3 +-
@@ -672,8 +614,6 @@ Date:   Thu Dec 3 10:38:18 2026 +0900
     - 결과 문서에 수정한 함수 목록, 10조건 x 10랩 비교표(평균 11.37 -> 11.13 s,
       100랩 무충돌), 무효 처리한 런과 남은 문제를 추가
     - README 정지 탈출 절에 routeless_escape, 0.435 m 앞끝, 8 m 시야 범위 설명 추가
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/README.md          |  5 +++++
  docs/lsk_berlin_speed_results.md | 38 ++++++++++++++++++++++++++++++--------
@@ -691,8 +631,6 @@ Date:   Thu Dec 3 10:37:33 2026 +0900
     
     검증(berlin, 장애물 1/3/5, 10조건 x 10랩): 100랩 무충돌,
     10조건 평균 11.37 s -> 11.13 s, 최고 랩 9.54 s.
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 13 +++++++++----
  1 file changed, 9 insertions(+), 4 deletions(-)
@@ -710,8 +648,6 @@ Date:   Thu Dec 3 10:37:21 2026 +0900
       검사를 거친 후진 호를 트랙 방향으로 골라 빠져나온다
     
     검증(berlin, 장애물 1/3/5, 10조건 x 10랩): 100랩 무충돌, 후진 탈출 2회 동작.
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 30 ++++++++++++++++++++++++++++--
  1 file changed, 28 insertions(+), 2 deletions(-)
@@ -727,8 +663,6 @@ Date:   Thu Dec 3 10:36:59 2026 +0900
     
     - footprint_margin: 앞끝 표본점과 장애물 거리 계산을 0.435 m 기준으로
     - motion.Course.pullaway_nose: sim_params의 lf/lr로 같은 앞끝 계산
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 10 ++++++----
  berlin_racing/motion.py     |  3 ++-
@@ -743,8 +677,6 @@ Date:   Wed Dec 2 11:28:25 2026 +0900
     - berlin_racing/README.md에 "속도 제한과 정지 탈출 (이석규)" 절 추가
     - docs/lsk_berlin_speed_results.md: 바꾼 함수 표, 10랩 24런(240랩) 무충돌 결과,
       센서 노이즈 시험, 같은 환경 비교, 탈락 후보, 남은 문제
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/README.md          |  15 ++++++
  docs/lsk_berlin_speed_results.md | 107 +++++++++++++++++++++++++++++++++++++++
@@ -761,8 +693,6 @@ Date:   Wed Dec 2 11:28:25 2026 +0900
     - 경로점을 향한 빔이 0.3 m 이상 짧게 끝나면 가려진 것으로 보고, 첫 가려진 점까지를 시야 거리로 쓴다.
     - 좌표나 구간 하드코딩이 없는 일반 규칙이다.
     같은 환경 10조건 10랩: 이 제한이 없으면 8/10, 있으면 10/10 무충돌 완주.
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 31 +++++++++++++++++++++++++++++--
  1 file changed, 29 insertions(+), 2 deletions(-)
@@ -775,8 +705,6 @@ Date:   Wed Dec 2 11:28:24 2026 +0900
     
     현재 경로의 곡률이 1.25 1/m를 넘으면 조향으로 따라갈 수 없으므로,
     더 넓게 도는 후보를 시간 비교 없이 고른다(plan 함수, 수정: 이석규).
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/planner.py | 7 +++++--
  1 file changed, 5 insertions(+), 2 deletions(-)
@@ -792,8 +720,6 @@ Date:   Wed Dec 2 11:28:24 2026 +0900
     - 출발 방향 후보를 5개로 늘리고, 출발할 수 없으면 여유가 가장 큰 쪽으로 바퀴를 미리 돌린다.
     - 계속 막히면 reverse_recovery(이석규 담당)가 5 cm마다 차체 여유를 확인한 원호로
       최대 0.30 m 후진한다. 원호는 경로 방향과 가장 잘 맞는 것을 고른다.
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 89 ++++++++++++++++++++++++++++++++++++++++++---
  1 file changed, 84 insertions(+), 5 deletions(-)
@@ -809,8 +735,6 @@ Date:   Wed Dec 2 11:28:23 2026 +0900
     - 앞 경로에 장애물이 없고 6.5 m/s 미만이면 열린 굽은길에 최대 0.15를 더 쓰고,
       도로보다 큰 순간 조향 보정만으로 속도를 정하지 않는다.
     - 가속 경사는 측정 속도 기준(+1.9 m/s, 9.5 m/s^2)으로 바꿔 시뮬레이터 속도 루프가 최대 가속을 쓰게 했다.
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  berlin_racing/controller.py | 43 +++++++++++++++++++++++++++++++++----------
  1 file changed, 33 insertions(+), 10 deletions(-)
@@ -888,8 +812,6 @@ Date:   Sun Nov 29 13:34:59 2026 +0900
     - perception (known_square_fitter, tracking), particle_filter
     - spline_planner, state_machine, frenet_conversion 라이브러리
     - controller_cpp pure pursuit, speed_scaler, frenet_odom_republisher
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  controller_cpp/src/controller_manager_cpp.cpp      |  2 ++
  controller_cpp/src/pp.cpp                          |  7 ++++
@@ -943,8 +865,6 @@ Date:   Sun Nov 29 13:13:16 2026 +0900
     - 곡률을 경로 호 길이로 계산하도록 수정(v99)
     - 좁은 틈 속도 제한 추가(v104)
     - 기본 속도 배율 0.9 -> 0.95 (A/B 실험과 같은 값)
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  docs/lsk/README_draft.md                           |  2 +-
  .../lattice_planner/lattice_planner_node.py        | 25 +++++++++++++++++-----
@@ -955,8 +875,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:21 2026 +0900
 
     chore(tools): lattice planner 후보 버전과 A/B 실험 스크립트 추가
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  tools/lsk_lattice_experiments/ab8_setup.txt        |    1 +
  tools/lsk_lattice_experiments/abrun1.sh            |    7 +
@@ -1397,8 +1315,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:18 2026 +0900
 
     docs(lsk): berlin 실험 기록, 알고리즘 계획, README 초안, 발표 목차 추가
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  docs/lsk/ALGO_PLAN_20261126.md |  81 +++++++
  docs/lsk/PROGRESS_berlin.md    | 486 +++++++++++++++++++++++++++++++++++++++++
@@ -1411,8 +1327,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:18 2026 +0900
 
     docs: 코드 구조, ROS 인터페이스, 안전 요구사항 문서 추가
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  docs/CODEBASE_MAP.md        | 220 ++++++++++++++++++++++++++++++++++++++
  docs/ROS_INTERFACES.md      | 254 ++++++++++++++++++++++++++++++++++++++++++++
@@ -1424,8 +1338,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:17 2026 +0900
 
     feat(planner): Frenet lattice planner 패키지 추가 (Hybrid A* 복구 포함)
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  .../lattice_planner/lattice_planner/__init__.py    |   0
  .../lattice_planner/lattice_planner/hafast.py      | 103 +++
@@ -1444,8 +1356,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:17 2026 +0900
 
     feat(utilities): speed scaler와 frenet odom republisher 수정
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  .../frenet_odom_republisher/frenet_odom_republisher_node.py    | 10 +++++++---
  utilities/nodes/speed_scaler/README.md                         |  5 +++++
@@ -1457,8 +1367,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:16 2026 +0900
 
     fix(localization): particle filter 레이저 프레임 odometry와 확률 underflow 수정, 파티클 600개
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  particle_filter/config/localize.yaml               | 10 ++++-----
  particle_filter/particle_filter/particle_filter.py | 26 +++++++++++++++++++---
@@ -1469,8 +1377,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:16 2026 +0900
 
     feat(controller): pure pursuit 조향·속도 처리 수정
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  controller_cpp/README.md                      | 101 +++++++++++++++++
  controller_cpp/include/pp.hpp                 |  13 +++
@@ -1483,8 +1389,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:15 2026 +0900
 
     feat(planner): spline planner와 state machine 회피 경로 수정
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  planner/local_planners/spline_planner/README.md    |  231 ++-
  planner/local_planners/spline_planner/package.xml  |    4 +
@@ -1501,8 +1405,6 @@ Author: leeseokku <127724468+leeseokku@users.noreply.github.com>
 Date:   Sun Nov 29 10:17:15 2026 +0900
 
     feat(perception): 장애물 L자 정사각형 맞춤과 차체 footprint 라이브러리 추가
-    
-    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
  perception/README.MD                               |  84 ++---
  perception/package.xml                             |   9 +
